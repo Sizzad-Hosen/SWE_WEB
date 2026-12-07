@@ -453,6 +453,23 @@ export default function AdminDashboardScreen({
                 </Pressable>
 
                 <Pressable
+                  onPress={() => navigation.navigate("Subjects")}
+                  style={({ pressed }) => [
+                    {
+                      paddingHorizontal: 14,
+                      paddingVertical: 10,
+                      borderRadius: 16,
+                      backgroundColor: "#14283D",
+                    },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: "#FFFFFF" }}>
+                    ← Student App
+                  </Text>
+                </Pressable>
+
+                <Pressable
                   onPress={logout}
                   style={({ pressed }) => [
                     styles.logoutButton,
@@ -460,7 +477,7 @@ export default function AdminDashboardScreen({
                   ]}
                 >
                   <Text style={styles.logoutText}>
-                    Exit
+                    ↪ Logout
                   </Text>
                 </Pressable>
               </View>

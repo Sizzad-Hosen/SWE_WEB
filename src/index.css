@@ -1,16 +1,80 @@
 :root {
-  font-family: Inter, "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
-  color: #2f2268;
-  background: #fffdf7;
+  font-family: "Plus Jakarta Sans", "Hind Siliguri", "Noto Sans Bengali", system-ui, -apple-system, sans-serif;
+  color: #211d26;
+  background: #f6f4fa;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
 }
 
-* { box-sizing: border-box; }
-html, body, #root { width: 100%; min-height: 100%; margin: 0; }
-body { min-width: 320px; overflow-x: hidden; }
-button, input, textarea { font: inherit; }
-button { border: 0; }
-img { display: block; }
+* {
+  box-sizing: border-box;
+}
 
-@keyframes nctb-spin { to { transform: rotate(360deg); } }
+html,
+body {
+  width: 100%;
+  min-height: 100%;
+  margin: 0;
+  background: #f6f4fa;
+}
+
+#root {
+  width: 100%;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+body {
+  min-width: 320px;
+  overflow-x: hidden;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  border: 0;
+  outline: none;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #7c5cd6;
+  outline-offset: 2px;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(117, 83, 186, 0.22);
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(117, 83, 186, 0.4);
+}
+
+@keyframes nctb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

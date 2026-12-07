@@ -41,6 +41,13 @@ type StudentStore = {
   ) => Promise<StudentProfile>;
   acknowledgeRecovery: () => Promise<void>;
   linkParent: () => Promise<void>;
+  syncCloudProgress: () => Promise<void>;
+  updateProfile: (patch: {
+    nickname?: string;
+    avatarKey?: "tiger-1" | "lion-1" | "panda-1";
+    classLevel?: number;
+  }) => Promise<void>;
+  logoutStudent: () => Promise<void>;
   clearStudent: () => Promise<void>;
 };
 
@@ -386,6 +393,57 @@ export const useStudentStore =
 
           await saveStudent(profile);
           set({ student: profile });
+
+          // Keep local gamification state aligned with Supabase chapter_progress
+          try {
+            const cloudProgress =
+              await studentService.getRecoveryProgress(
+                row.id,
+                row.class_level,
+              );
+            const localState = useGamificationStore.getState();
+            const mergedCompleted = {
+              ...cloudProgress.completedChapters,
+              ...localState.completedChapters,
+            };
+            const mergedUnlocked = [
+              ...new Set([
+                ...localState.unlockedChapterIds,
+                ...cloudProgress.unlockedChapterIds,
+              ]),
+            ];
+            const mergedBadges = [
+              ...new Set([
+                ...localState.badges,
+                ...cloudProgress.badges,
+              ]),
+            ];
+            const mergedStars = Math.max(
+              localState.stars,
+              cloudProgress.stars,
+              Object.values(mergedCompleted).reduce(
+                (sum, item) => sum + (item.starsEarned || 0),
+                0,
+              ),
+            );
+
+            useGamificationStore.getState().replaceProgress({
+              stars: mergedStars,
+              weeklyStars: Math.max(
+                localState.weeklyStars,
+                cloudProgress.weeklyStars,
+              ),
+              badges: mergedBadges,
+              unlockedChapterIds: mergedUnlocked,
+              completedChapters: mergedCompleted,
+              lastSyncAt: cloudProgress.lastSyncAt,
+            });
+          } catch (syncError) {
+            console.warn(
+              "Cloud progress sync on boot skipped:",
+              syncError,
+            );
+          }
         } catch (error) {
           if (cached) {
             console.warn(
@@ -544,15 +602,138 @@ export const useStudentStore =
         set({ student: next });
       },
 
-      clearStudent: async () => {
-        await Promise.all([
-          AsyncStorage.removeItem(
-            STORAGE_KEY,
+      syncCloudProgress: async () => {
+        const student = get().student;
+        if (
+          !student ||
+          !isSupabaseConfigured ||
+          student.id.startsWith("local-")
+        ) {
+          return;
+        }
+
+        const [latestRow, cloudProgress] = await Promise.all([
+          studentService.getStudent(student.id),
+          studentService.getRecoveryProgress(
+            student.id,
+            student.classLevel,
           ),
-          resetLocalLearningState(),
         ]);
 
+        if (latestRow) {
+          const parentLinked = await studentService.hasParentLink(
+            latestRow.id,
+          );
+          const refreshed = mapStudentRow(
+            latestRow,
+            parentLinked,
+            student.recoveryAcknowledged,
+          );
+          await saveStudent(refreshed);
+          set({ student: refreshed });
+        }
+
+        const localState = useGamificationStore.getState();
+        const mergedCompleted = {
+          ...cloudProgress.completedChapters,
+          ...localState.completedChapters,
+        };
+        const mergedUnlocked = [
+          ...new Set([
+            ...localState.unlockedChapterIds,
+            ...cloudProgress.unlockedChapterIds,
+          ]),
+        ];
+        const mergedBadges = [
+          ...new Set([
+            ...localState.badges,
+            ...cloudProgress.badges,
+          ]),
+        ];
+        const mergedStars = Math.max(
+          localState.stars,
+          cloudProgress.stars,
+          Object.values(mergedCompleted).reduce(
+            (sum, item) => sum + (item.starsEarned || 0),
+            0,
+          ),
+        );
+
+        useGamificationStore.getState().replaceProgress({
+          stars: mergedStars,
+          weeklyStars: Math.max(
+            localState.weeklyStars,
+            cloudProgress.weeklyStars,
+          ),
+          badges: mergedBadges,
+          unlockedChapterIds: mergedUnlocked,
+          completedChapters: mergedCompleted,
+          lastSyncAt: new Date().toISOString(),
+        });
+      },
+
+      updateProfile: async (patch) => {
+        const student = get().student;
+        if (!student) return;
+
+        const nextNickname =
+          patch.nickname !== undefined
+            ? patch.nickname.trim() || student.nickname
+            : student.nickname;
+        const nextClassLevel =
+          patch.classLevel !== undefined
+            ? patch.classLevel
+            : student.classLevel;
+        const nextAvatar =
+          patch.avatarKey !== undefined
+            ? avatarFromKey(patch.avatarKey)
+            : student.avatar;
+
+        if (
+          isSupabaseConfigured &&
+          !student.id.startsWith("local-")
+        ) {
+          try {
+            await studentService.updateProfile(student.id, {
+              display_name: nextNickname,
+              class_level: nextClassLevel,
+              ...(patch.avatarKey
+                ? { avatar_key: patch.avatarKey }
+                : {}),
+            });
+          } catch (err) {
+            console.warn(
+              "Remote student profile update skipped:",
+              err,
+            );
+          }
+        }
+
+        const next: StudentProfile = {
+          ...student,
+          nickname: nextNickname,
+          classLevel: nextClassLevel,
+          avatar: nextAvatar,
+        };
+        await saveStudent(next);
+        set({ student: next });
+      },
+
+      logoutStudent: async () => {
+        try {
+          await studentService.signOutChild();
+        } catch (err) {
+          console.warn("Child Supabase signOut failed:", err);
+        }
+        await Promise.all([
+          AsyncStorage.removeItem(STORAGE_KEY),
+          resetLocalLearningState(),
+        ]);
         set({ student: null });
+      },
+
+      clearStudent: async () => {
+        await get().logoutStudent();
       },
     }),
   );

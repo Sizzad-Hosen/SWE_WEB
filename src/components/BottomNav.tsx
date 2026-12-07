@@ -6,45 +6,53 @@ import {
   View,
 } from "../web/dom";
 
-type RouteName =
+export type NavTabRoute =
   | "Subjects"
   | "Progress"
+  | "Leaderboard"
   | "Donation"
   | "Settings";
 
-type ActiveRouteName =
-  | RouteName
-  | "Leaderboard";
-
 type Props = {
   navigation: any;
-  active: ActiveRouteName;
+  active: NavTabRoute;
 };
 
-const items: Array<{
-  route: RouteName;
+export const NAV_ITEMS: Array<{
+  route: NavTabRoute;
   icon: string;
   label: string;
+  labelEn: string;
 }> = [
   {
     route: "Subjects",
     icon: "📚",
-    label: "Books",
+    label: "বই",
+    labelEn: "Books",
   },
   {
     route: "Progress",
     icon: "📊",
-    label: "Progress",
+    label: "অগ্রগতি",
+    labelEn: "Progress",
+  },
+  {
+    route: "Leaderboard",
+    icon: "🏆",
+    label: "সেরা",
+    labelEn: "Ranks",
   },
   {
     route: "Donation",
     icon: "❤️",
-    label: "Support",
+    label: "সহায়তা",
+    labelEn: "Support",
   },
   {
     route: "Settings",
     icon: "⚙️",
-    label: "Settings",
+    label: "সেটিংস",
+    labelEn: "Settings",
   },
 ];
 
@@ -54,40 +62,34 @@ export function BottomNav({
 }: Props) {
   return (
     <View style={styles.bar}>
-      {items.map((item) => {
-        const selected =
-          item.route === active;
+      {NAV_ITEMS.map((item) => {
+        const selected = item.route === active;
 
         return (
           <Pressable
             key={item.route}
             accessibilityRole="button"
-            accessibilityLabel={item.label}
-            onPress={() =>
-              navigation.navigate(item.route)
-            }
-            style={({ pressed }) => [
+            accessibilityLabel={item.labelEn}
+            onPress={() => navigation.navigate(item.route)}
+            style={({ pressed, hovered }) => [
               styles.item,
+              hovered && !selected && styles.hovered,
               pressed && styles.pressed,
             ]}
           >
             <View
               style={[
                 styles.iconBubble,
-                selected &&
-                  styles.selectedBubble,
+                selected && styles.selectedBubble,
               ]}
             >
-              <Text style={styles.icon}>
-                {item.icon}
-              </Text>
+              <Text style={styles.icon}>{item.icon}</Text>
             </View>
 
             <Text
               style={[
                 styles.label,
-                selected &&
-                  styles.selectedLabel,
+                selected && styles.selectedLabel,
               ]}
               numberOfLines={1}
             >
@@ -102,64 +104,62 @@ export function BottomNav({
 
 const styles = StyleSheet.create({
   bar: {
-    minHeight: 70,
+    minHeight: 68,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-around",
-    paddingHorizontal: 5,
+    paddingHorizontal: 8,
     paddingVertical: 6,
     borderWidth: 1,
-    borderColor: "#E1DCE5",
-    borderRadius: 25,
+    borderColor: "#E3DDF0",
+    borderRadius: 24,
     backgroundColor: "#FFFFFF",
-    shadowColor: "#776E79",
+    shadowColor: "#2F2268",
     shadowOffset: {
       width: 0,
       height: 6,
     },
-    shadowOpacity: 0.12,
-    shadowRadius: 11,
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
     elevation: 6,
   },
-
   item: {
     flex: 1,
     minWidth: 0,
     alignItems: "center",
-  },
-
-  pressed: {
-    transform: [{ scale: 0.95 }],
-    opacity: 0.88,
-  },
-
-  iconBubble: {
-    minWidth: 42,
-    height: 31,
-    alignItems: "center",
-    justifyContent: "center",
+    paddingVertical: 4,
     borderRadius: 16,
   },
-
+  hovered: {
+    backgroundColor: "#F8F6FC",
+  },
+  pressed: {
+    transform: [{ scale: 0.96 }],
+    opacity: 0.88,
+  },
+  iconBubble: {
+    minWidth: 44,
+    height: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 15,
+  },
   selectedBubble: {
-    backgroundColor: "#EEE6FF",
+    backgroundColor: "#EDE5FF",
   },
-
   icon: {
-    fontSize: 17,
+    fontSize: 18,
   },
-
   label: {
     maxWidth: "100%",
     marginTop: 3,
-    fontSize: 8,
+    fontSize: 11,
     fontWeight: "700",
-    color: "#8A818D",
+    color: "#6C6478",
     textAlign: "center",
   },
-
   selectedLabel: {
-    color: "#6545A8",
+    color: "#5D3EB3",
     fontWeight: "900",
   },
 });

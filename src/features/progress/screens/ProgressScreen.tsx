@@ -1,24 +1,17 @@
-import React, {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
   Image,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from "../../../web/dom";
-import { SafeAreaView } from "../../../web/safe-area";
 import * as Speech from "../../../web/speech";
 
-import { BottomNav } from "../../../components/BottomNav";
+import { WebAppShell } from "../../../components/WebAppShell";
 import { env } from "../../../config/env";
 import { isSupabaseConfigured } from "../../../config/supabase";
 import type { ScreenProps } from "../../../navigation/routes";
@@ -31,65 +24,57 @@ import {
 import { ParentLinkRequestModal } from "../../parent/components/ParentLinkRequestModal";
 import { useStudentStore } from "../../student/store/studentStore";
 
+const BADGE_CATALOG: Record<
+  string,
+  { icon: string; title: string; desc: string }
+> = {
+  first_chapter: {
+    icon: "🌱",
+    title: "প্রথম পদক্ষেপ",
+    desc: "প্রথম পাঠ সফলভাবে সম্পন্ন করেছ",
+  },
+  star_collector_100: {
+    icon: "🌟",
+    title: "১০০ স্টার সংগ্রাহক",
+    desc: "মোট ১০০টি স্টার অর্জন করেছ",
+  },
+  identity_expert: {
+    icon: "🏅",
+    title: "পরিচয় বিশেষজ্ঞ",
+    desc: "‘আমার পরিচয়’ পাঠটি শেষ করেছ",
+  },
+};
+
 export default function ProgressScreen({
   navigation,
 }: ScreenProps<"Progress">) {
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 760;
 
-  const isSmallPhone = width < 360;
-  const isShortScreen = height < 760;
-  const isTablet = width >= 600;
+  const student = useStudentStore((state) => state.student);
+  const refreshParentLink = useStudentStore((state) => state.linkParent);
+  const syncCloudProgress = useStudentStore((state) => state.syncCloudProgress);
 
-  const maxWidth = isTablet ? 800 : 580;
-  const horizontalPadding = isSmallPhone
-    ? 12
-    : isTablet
-      ? 28
-      : 16;
-  const heroHeight = isTablet
-    ? 290
-    : isShortScreen
-      ? 210
-      : 235;
-  const guideSize = isTablet
-    ? 220
-    : isSmallPhone
-      ? 130
-      : 160;
-
-  const student = useStudentStore(
-    (state) => state.student,
-  );
-  const refreshParentLink = useStudentStore(
-    (state) => state.linkParent,
-  );
-
-  const stars = useGamificationStore(
-    (state) => state.stars,
-  );
-  const level = useGamificationStore(
-    (state) => state.level,
-  );
-  const streak = useGamificationStore(
-    (state) => state.streak,
-  );
-  const completed = useGamificationStore(
-    (state) => state.completedChapters,
-  );
+  const stars = useGamificationStore((state) => state.stars);
+  const level = useGamificationStore((state) => state.level);
+  const streak = useGamificationStore((state) => state.streak);
+  const badges = useGamificationStore((state) => state.badges);
+  const completed = useGamificationStore((state) => state.completedChapters);
+  const lastSyncAt = useGamificationStore((state) => state.lastSyncAt);
 
   const classId = student?.classLevel ?? 1;
-  const subjects = useMemo(
-    () => getSubjects(classId),
-    [classId],
-  );
+  const subjects = useMemo(() => getSubjects(classId), [classId]);
 
-  const [remoteChaptersBySubject, setRemoteChaptersBySubject] =
-    useState<Record<string, ChapterListItem[]> | null>(null);
-  const [curriculumLoading, setCurriculumLoading] =
-    useState(env.USE_REMOTE_CURRICULUM);
-  const [curriculumError, setCurriculumError] =
-    useState<string | null>(null);
+  const [remoteChaptersBySubject, setRemoteChaptersBySubject] = useState<Record<
+    string,
+    ChapterListItem[]
+  > | null>(null);
+  const [curriculumLoading, setCurriculumLoading] = useState(
+    env.USE_REMOTE_CURRICULUM,
+  );
+  const [curriculumError, setCurriculumError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [syncing, setSyncing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
 
   useEffect(() => {
@@ -99,10 +84,7 @@ export default function ProgressScreen({
       setRemoteChaptersBySubject(null);
       setCurriculumLoading(false);
       setCurriculumError(null);
-
-      return () => {
-        active = false;
-      };
+      return;
     }
 
     if (!isSupabaseConfigured) {
@@ -111,10 +93,7 @@ export default function ProgressScreen({
       setCurriculumError(
         "এই build-এ Supabase URL অথবা public anon key configure করা নেই।",
       );
-
-      return () => {
-        active = false;
-      };
+      return;
     }
 
     setCurriculumLoading(true);
@@ -125,28 +104,17 @@ export default function ProgressScreen({
         async (subject) =>
           [
             subject.id,
-            await getPublishedChapters(
-              classId,
-              subject.id,
-            ),
+            await getPublishedChapters(classId, subject.id),
           ] as const,
       ),
     )
       .then((entries) => {
-        if (!active) {
-          return;
-        }
-
-        setRemoteChaptersBySubject(
-          Object.fromEntries(entries),
-        );
+        if (!active) return;
+        setRemoteChaptersBySubject(Object.fromEntries(entries));
         setCurriculumLoading(false);
       })
       .catch((loadError: unknown) => {
-        if (!active) {
-          return;
-        }
-
+        if (!active) return;
         setRemoteChaptersBySubject({});
         setCurriculumLoading(false);
         setCurriculumError(
@@ -167,20 +135,34 @@ export default function ProgressScreen({
     };
   }, []);
 
+  const chapterMetaById = useMemo(() => {
+    const map = new Map<string, { title: string; subjectName: string }>();
+    for (const subject of subjects) {
+      if (env.USE_REMOTE_CURRICULUM) {
+        for (const ch of remoteChaptersBySubject?.[subject.id] ?? []) {
+          map.set(ch.id, {
+            title: ch.title_bn,
+            subjectName: subject.title_bn,
+          });
+        }
+      } else {
+        for (const ch of subject.chapters) {
+          map.set(ch.id, { title: ch.title, subjectName: subject.title_bn });
+        }
+      }
+    }
+    return map;
+  }, [remoteChaptersBySubject, subjects]);
+
   const subjectProgress = useMemo(
     () =>
       subjects.map((subject) => {
         const chapterIds = env.USE_REMOTE_CURRICULUM
-          ? (
-              remoteChaptersBySubject?.[subject.id] ?? []
-            ).map((chapter) => chapter.id)
-          : subject.chapters.map(
-              (chapter) => chapter.id,
-            );
+          ? (remoteChaptersBySubject?.[subject.id] ?? []).map((ch) => ch.id)
+          : subject.chapters.map((ch) => ch.id);
 
-        const completedCount = chapterIds.filter(
-          (chapterId) =>
-            Boolean(completed[chapterId]),
+        const completedCount = chapterIds.filter((id) =>
+          Boolean(completed[id]),
         ).length;
 
         return {
@@ -193,37 +175,22 @@ export default function ProgressScreen({
   );
 
   const totalChapters = useMemo(
-    () =>
-      subjectProgress.reduce(
-        (total, subject) =>
-          total + subject.chapterIds.length,
-        0,
-      ),
+    () => subjectProgress.reduce((sum, s) => sum + s.chapterIds.length, 0),
     [subjectProgress],
   );
 
   const completedChapterCount = useMemo(
-    () =>
-      subjectProgress.reduce(
-        (total, subject) =>
-          total + subject.completedCount,
-        0,
-      ),
+    () => subjectProgress.reduce((sum, s) => sum + s.completedCount, 0),
     [subjectProgress],
   );
 
   const overall =
     totalChapters > 0
-      ? Math.round(
-          (completedChapterCount / totalChapters) *
-            100,
-        )
+      ? Math.round((completedChapterCount / totalChapters) * 100)
       : 0;
 
   const nickname =
-    student?.nickname &&
-    student.nickname.trim() &&
-    student.nickname !== "তুমি"
+    student?.nickname && student.nickname.trim() && student.nickname !== "তুমি"
       ? student.nickname
       : "বন্ধু";
 
@@ -238,1068 +205,678 @@ export default function ProgressScreen({
 
   const speakEncouragement = useCallback(() => {
     void Speech.stop();
-
-    Speech.speak(
-      `${nickname}, ${encouragement}`,
-      {
-        language: "bn-BD",
-        rate: 0.8,
-        pitch: 1.05,
-        onStart: () => setSpeaking(true),
-        onDone: () => setSpeaking(false),
-        onStopped: () => setSpeaking(false),
-        onError: () => setSpeaking(false),
-      },
-    );
+    Speech.speak(`${nickname}, ${encouragement}`, {
+      language: "bn-BD",
+      rate: 0.8,
+      pitch: 1.05,
+      onStart: () => setSpeaking(true),
+      onDone: () => setSpeaking(false),
+      onStopped: () => setSpeaking(false),
+      onError: () => setSpeaking(false),
+    });
   }, [encouragement, nickname]);
 
-  const openStudentId = () => {
-    if (!student) {
-      return;
+  const handleSync = async () => {
+    setSyncing(true);
+    try {
+      await syncCloudProgress();
+      setReloadKey((k) => k + 1);
+      Alert.alert(
+        "Cloud Sync সম্পন্ন",
+        "Supabase থেকে সর্বশেষ শেখার অগ্রগতি আপডেট করা হয়েছে।",
+      );
+    } catch (err) {
+      Alert.alert(
+        "Sync ব্যর্থ হয়েছে",
+        err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
+      );
+    } finally {
+      setSyncing(false);
     }
-
-    Alert.alert(
-      "Student ID",
-      `${student.studentCode}\n\n${
-        student.parentLinked
-          ? "এই profile Parent account-এর সঙ্গে যুক্ত আছে।"
-          : "Parent Dashboard থেকে এই ID ব্যবহার করে Link Request পাঠানো যাবে।"
-      }`,
-    );
   };
 
+  const completedHistory = useMemo(
+    () =>
+      Object.entries(completed)
+        .map(([id, info]) => ({
+          id,
+          ...info,
+          meta: chapterMetaById.get(id),
+        }))
+        .sort((a, b) => Date.parse(b.completedAt) - Date.parse(a.completedAt)),
+    [chapterMetaById, completed],
+  );
+
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.page}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.scrollContent,
-            {
-              paddingHorizontal: horizontalPadding,
-              paddingBottom: isTablet ? 30 : 22,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.contentShell,
-              { maxWidth },
-            ]}
-          >
-            <View style={styles.header}>
-              <View>
-                <Text style={styles.headerEyebrow}>
-                  MY PROGRESS
-                </Text>
-                <Text
-                  style={[
-                    styles.headerTitle,
-                    isTablet &&
-                      styles.headerTitleTablet,
-                  ]}
-                >
-                  আমার উন্নতি
-                </Text>
-              </View>
+    <WebAppShell
+      navigation={navigation}
+      active="Progress"
+      title="আমার উন্নতি"
+      subtitle={`Class ${classId} · Progress & Badges`}
+    >
+      <View style={styles.layout}>
+        {/* Hero */}
+        <View style={styles.hero}>
+          <View style={styles.heroCopy}>
+            <Text style={styles.eyebrow}>LEARNING PROGRESS</Text>
+            <Text style={styles.heroTitle}>হ্যালো, {nickname}! তুমি দারুণ এগোচ্ছো!</Text>
+            <Text style={styles.heroSub}>{encouragement}</Text>
 
+            <View style={styles.heroActions}>
               <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Parent area"
-                onPress={() =>
-                  navigation.navigate("AdultGate", {
-                    destination: "parent",
-                  })
-                }
-                style={({ pressed }) => [
-                  styles.parentButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.parentIcon}>
-                  🔒
-                </Text>
-              </Pressable>
-            </View>
-
-            {curriculumLoading ? (
-              <View style={styles.statusCard}>
-                <ActivityIndicator
-                  size="small"
-                  color="#7653BD"
-                />
-                <Text style={styles.statusText}>
-                  Progress data লোড হচ্ছে...
-                </Text>
-              </View>
-            ) : null}
-
-            {curriculumError ? (
-              <View style={styles.errorCard}>
-                <Text style={styles.errorIcon}>
-                  ⚠️
-                </Text>
-
-                <View style={styles.errorCopy}>
-                  <Text style={styles.errorTitle}>
-                    Progress data লোড হয়নি
-                  </Text>
-                  <Text
-                    style={styles.errorText}
-                    numberOfLines={2}
-                  >
-                    {curriculumError}
-                  </Text>
-                </View>
-
-                <Pressable
-                  onPress={() =>
-                    setReloadKey(
-                      (value) => value + 1,
-                    )
-                  }
-                  style={({ pressed }) => [
-                    styles.retryButton,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.retryText}>
-                    আবার
-                  </Text>
-                </Pressable>
-              </View>
-            ) : null}
-
-            <View
-              style={[
-                styles.hero,
-                { height: heroHeight },
-              ]}
-            >
-              <View style={styles.heroOrbOne} />
-              <View style={styles.heroOrbTwo} />
-
-              <View style={styles.heroCopy}>
-                <Text style={styles.hello}>
-                  হ্যালো, {nickname}! 👋
-                </Text>
-
-                <Text
-                  style={[
-                    styles.heroTitle,
-                    isSmallPhone &&
-                      styles.heroTitleSmall,
-                    isTablet &&
-                      styles.heroTitleTablet,
-                  ]}
-                  numberOfLines={2}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.78}
-                >
-                  তুমি দারুণ{"\n"}এগোচ্ছো!
-                </Text>
-
-                {student ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Student ID ${student.studentCode}`}
-                    onPress={openStudentId}
-                    style={({ pressed }) => [
-                      styles.idChip,
-                      pressed && styles.pressed,
-                    ]}
-                  >
-                    <Text style={styles.idChipIcon}>
-                      🪪
-                    </Text>
-                    <View>
-                      <Text style={styles.idChipLabel}>
-                        STUDENT ID
-                      </Text>
-                      <Text
-                        style={styles.idChipValue}
-                        numberOfLines={1}
-                      >
-                        {student.studentCode}
-                      </Text>
-                    </View>
-                  </Pressable>
-                ) : null}
-              </View>
-
-              <View
-                style={[
-                  styles.guideCircle,
-                  {
-                    width: guideSize,
-                    height: guideSize,
-                    borderRadius: guideSize / 2,
-                  },
-                ]}
-              >
-                <Image
-                  source={'/characters/mimi/waving.png'}
-                  style={styles.guideImage}
-                  resizeMode="contain"
-                />
-              </View>
-
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="মিমির পরামর্শ শুনি"
                 onPress={speakEncouragement}
                 style={({ pressed }) => [
-                  styles.voiceButton,
-                  speaking &&
-                    styles.voiceButtonActive,
+                  styles.voiceBtn,
+                  speaking && styles.voiceBtnActive,
                   pressed && styles.pressed,
                 ]}
               >
-                <Text style={styles.voiceIcon}>
-                  {speaking ? "🔊" : "▶"}
+                <Text style={styles.voiceBtnText}>
+                  {speaking ? "🔊 মিমি বলছে..." : "▶ মিমির পরামর্শ শুনি"}
                 </Text>
-                <Text style={styles.voiceText}>
-                  মিমির পরামর্শ
+              </Pressable>
+
+              <Pressable
+                disabled={syncing}
+                onPress={() => void handleSync()}
+                style={({ pressed }) => [
+                  styles.syncBtn,
+                  syncing && styles.disabled,
+                  pressed && !syncing && styles.pressed,
+                ]}
+              >
+                <Text style={styles.syncBtnText}>
+                  {syncing ? "Sync হচ্ছে..." : "☁️ Cloud Sync ↻"}
                 </Text>
               </Pressable>
             </View>
 
-            <View style={styles.overallCard}>
-              <View style={styles.progressRing}>
-                <View style={styles.progressRingInner}>
-                  <Text
-                    style={[
-                      styles.overallValue,
-                      isTablet &&
-                        styles.overallValueTablet,
-                    ]}
-                  >
-                    {overall}%
-                  </Text>
-                </View>
-              </View>
+            {lastSyncAt ? (
+              <Text style={styles.syncMeta}>
+                সর্বশেষ Sync: {new Date(lastSyncAt).toLocaleString("bn-BD")}
+              </Text>
+            ) : null}
+          </View>
 
-              <View style={styles.overallCopy}>
-                <Text style={styles.overallEyebrow}>
-                  OVERALL PROGRESS
-                </Text>
-                <Text style={styles.overallTitle}>
-                  মোট অগ্রগতি
-                </Text>
-                <Text style={styles.overallText}>
-                  {completedChapterCount}/{totalChapters}টি
-                  chapter শেষ হয়েছে
-                </Text>
+          <Image
+            source="/characters/mimi/waving.png"
+            style={styles.mimiImg}
+            resizeMode="contain"
+          />
+        </View>
 
-                <View style={styles.overallTrack}>
-                  <View
-                    style={[
-                      styles.overallFill,
-                      { width: `${overall}%` },
-                    ]}
-                  />
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.statsRow}>
-              <StatCard
-                icon="⭐"
-                value={stars}
-                label="Stars"
-                backgroundColor="#FFF1C8"
-              />
-              <StatCard
-                icon="🏅"
-                value={level}
-                label="Level"
-                backgroundColor="#EDE4FF"
-              />
-              <StatCard
-                icon="🔥"
-                value={streak}
-                label="Streak"
-                backgroundColor="#FFE4DE"
-              />
-            </View>
-
-            <Text style={styles.sectionTitle}>
-              বিষয়ভিত্তিক অগ্রগতি
+        {curriculumLoading ? (
+          <View style={styles.noticeCard}>
+            <ActivityIndicator size="small" color="#6D4EC9" />
+            <Text style={styles.noticeText}>
+              Supabase থেকে curriculum ও progress লোড হচ্ছে...
             </Text>
+          </View>
+        ) : null}
 
+        {curriculumError ? (
+          <View style={styles.errorCard}>
+            <Text style={styles.errorText}>{curriculumError}</Text>
+            <Pressable
+              onPress={() => setReloadKey((k) => k + 1)}
+              style={styles.retryBtn}
+            >
+              <Text style={styles.retryBtnText}>আবার চেষ্টা</Text>
+            </Pressable>
+          </View>
+        ) : null}
+
+        {/* Overall + Metrics Row */}
+        <View style={[styles.metricsRow, !isWide && styles.metricsRowStack]}>
+          <View style={styles.overallCard}>
+            <View style={styles.ringBox}>
+              <Text style={styles.ringValue}>{overall}%</Text>
+            </View>
+            <View style={styles.overallCopy}>
+              <Text style={styles.overallTitle}>মোট অগ্রগতি</Text>
+              <Text style={styles.overallSub}>
+                {completedChapterCount}/{totalChapters} টি পাঠ শেষ হয়েছে
+              </Text>
+              <View style={styles.track}>
+                <View style={[styles.fill, { width: `${overall}%` }]} />
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.statGrid}>
+            <StatPill icon="⭐" value={stars} label="Stars" bg="#FFF3CD" color="#8A5A00" />
+            <StatPill
+              icon="✨"
+              value={student?.totalPoints ?? stars * 10}
+              label="DB Points"
+              bg="#E7F6E5"
+              color="#1E6B1B"
+            />
+            <StatPill icon="🏅" value={level} label="Level" bg="#EFE9FF" color="#5D3EB3" />
+            <StatPill icon="🔥" value={streak} label="Streak" bg="#FFE7E2" color="#B53824" />
+          </View>
+        </View>
+
+        {/* Subject Breakdown & Badges Two-Column */}
+        <View style={[styles.columns, !isWide && styles.columnsStack]}>
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>বিষয়ভিত্তিক অগ্রগতি</Text>
             <View style={styles.subjectList}>
               {subjectProgress.map((subject) => {
-                const subjectTotal =
-                  subject.chapterIds.length;
-                const completedInSubject =
-                  subject.completedCount;
-                const percent =
-                  subjectTotal > 0
-                    ? Math.round(
-                        (completedInSubject /
-                          subjectTotal) *
-                          100,
-                      )
-                    : 0;
+                const total = subject.chapterIds.length;
+                const done = subject.completedCount;
+                const percent = total > 0 ? Math.round((done / total) * 100) : 0;
 
                 return (
                   <Pressable
                     key={subject.id}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${subject.title_bn} progress ${percent}%`}
                     onPress={() =>
-                      navigation.navigate(
-                        "ChapterPath",
-                        {
-                          classId,
-                          subjectId: subject.id,
-                        },
-                      )
+                      navigation.navigate("ChapterPath", {
+                        classId,
+                        subjectId: subject.id,
+                      })
                     }
                     style={({ pressed }) => [
-                      styles.subjectCard,
-                      pressed &&
-                        styles.subjectCardPressed,
+                      styles.subjectRow,
+                      pressed && styles.pressed,
                     ]}
                   >
                     <View
                       style={[
-                        styles.subjectIconCircle,
-                        {
-                          backgroundColor:
-                            subject.color,
-                        },
+                        styles.subjectIconBox,
+                        { backgroundColor: subject.color },
                       ]}
                     >
-                      <Text
-                        style={styles.subjectIcon}
-                      >
-                        {subject.icon}
-                      </Text>
+                      <Text style={styles.subjectIcon}>{subject.icon}</Text>
                     </View>
 
                     <View style={styles.subjectCopy}>
-                      <View
-                        style={styles.subjectTopRow}
-                      >
-                        <Text
-                          style={[
-                            styles.subjectName,
-                            isTablet &&
-                              styles.subjectNameTablet,
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {subject.title_bn}
-                        </Text>
-
-                        <Text
-                          style={styles.subjectPercent}
-                        >
-                          {percent}%
-                        </Text>
+                      <View style={styles.subjectTop}>
+                        <Text style={styles.subjectName}>{subject.title_bn}</Text>
+                        <Text style={styles.subjectPct}>{percent}%</Text>
                       </View>
-
-                      <Text
-                        style={styles.chapterCount}
-                      >
-                        {completedInSubject}/{subjectTotal}টি
-                        chapter শেষ
+                      <Text style={styles.subjectMeta}>
+                        {done}/{total} টি পাঠ শেষ
                       </Text>
-
-                      <View
-                        style={styles.subjectTrack}
-                      >
+                      <View style={styles.track}>
                         <View
                           style={[
-                            styles.subjectFill,
-                            {
-                              width: `${percent}%`,
-                              backgroundColor:
-                                subject.color,
-                            },
+                            styles.fill,
+                            { width: `${percent}%`, backgroundColor: "#6D4EC9" },
                           ]}
                         />
                       </View>
                     </View>
-
-                    <Text style={styles.subjectArrow}>
-                      ›
-                    </Text>
                   </Pressable>
                 );
               })}
             </View>
-
-            {subjectProgress.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <Text style={styles.emptyIcon}>
-                  📭
-                </Text>
-                <Text style={styles.emptyTitle}>
-                  কোনো বিষয় পাওয়া যায়নি
-                </Text>
-                <Text style={styles.emptyText}>
-                  নির্বাচিত ক্লাসের curriculum এখনো
-                  যোগ করা হয়নি।
-                </Text>
-              </View>
-            ) : null}
-
-            <View style={styles.tipCard}>
-              <View style={styles.tipIconCircle}>
-                <Text style={styles.tipIcon}>💡</Text>
-              </View>
-
-              <View style={styles.tipCopy}>
-                <Text style={styles.tipTitle}>
-                  আজকের পরামর্শ
-                </Text>
-                <Text style={styles.tipText}>
-                  {encouragement}
-                </Text>
-              </View>
-
-              <Pressable
-                onPress={speakEncouragement}
-                style={({ pressed }) => [
-                  styles.tipVoiceButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.tipVoiceIcon}>
-                  🔊
-                </Text>
-              </Pressable>
-            </View>
           </View>
-        </ScrollView>
 
-        {student ? (
-          <ParentLinkRequestModal
-            studentId={student.id}
-            onLinked={refreshParentLink}
-          />
-        ) : null}
+          <View style={styles.sideCol}>
+            {/* Badges */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>
+                অর্জিত ব্যাজ ({badges.length}/{Object.keys(BADGE_CATALOG).length})
+              </Text>
+              <View style={styles.badgeGrid}>
+                {Object.entries(BADGE_CATALOG).map(([id, info]) => {
+                  const unlocked = badges.includes(id);
+                  return (
+                    <View
+                      key={id}
+                      style={[
+                        styles.badgeCard,
+                        !unlocked && styles.badgeLocked,
+                      ]}
+                    >
+                      <Text style={styles.badgeIcon}>
+                        {unlocked ? info.icon : "🔒"}
+                      </Text>
+                      <View style={styles.badgeCopy}>
+                        <Text style={styles.badgeTitle}>{info.title}</Text>
+                        <Text style={styles.badgeDesc}>{info.desc}</Text>
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
 
-        <View
-          style={[
-            styles.bottomNavShell,
-            {
-              paddingHorizontal: horizontalPadding,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.bottomNavInner,
-              { maxWidth },
-            ]}
-          >
-            <BottomNav
-              navigation={navigation}
-              active="Progress"
-            />
+            {/* Completed Chapters History */}
+            <View style={styles.card}>
+              <Text style={styles.cardTitle}>
+                সম্পন্ন পাঠসমূহ ({completedHistory.length})
+              </Text>
+              {completedHistory.length === 0 ? (
+                <Text style={styles.emptyText}>
+                  কোনো পাঠ এখনো শেষ হয়নি। প্রথম পাঠ শুরু করলে এখানে বিস্তারিত দেখাবে!
+                </Text>
+              ) : (
+                <View style={styles.historyList}>
+                  {completedHistory.slice(0, 8).map((item) => (
+                    <View key={item.id} style={styles.historyRow}>
+                      <View style={styles.historyCopy}>
+                        <Text style={styles.historyTitle} numberOfLines={1}>
+                          {item.meta?.title ?? "সম্পন্ন পাঠ"}
+                        </Text>
+                        <Text style={styles.historySub}>
+                          {item.meta?.subjectName ? `${item.meta.subjectName} · ` : ""}
+                          Score {item.quizScore}%
+                        </Text>
+                      </View>
+                      <View style={styles.starChip}>
+                        <Text style={styles.starChipText}>
+                          ⭐ {item.starsEarned}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </View>
           </View>
         </View>
       </View>
-    </SafeAreaView>
+
+      {student ? (
+        <ParentLinkRequestModal
+          studentId={student.id}
+          onLinked={refreshParentLink}
+        />
+      ) : null}
+    </WebAppShell>
   );
 }
 
-function StatCard({
+function StatPill({
   icon,
   value,
   label,
-  backgroundColor,
+  bg,
+  color,
 }: {
   icon: string;
   value: number;
   label: string;
-  backgroundColor: string;
+  bg: string;
+  color: string;
 }) {
   return (
-    <View
-      style={[
-        styles.statCard,
-        { backgroundColor },
-      ]}
-    >
-      <Text style={styles.statIcon}>{icon}</Text>
-      <Text
-        style={styles.statValue}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.75}
-      >
-        {value}
-      </Text>
-      <Text style={styles.statLabel}>{label}</Text>
+    <View style={[styles.statPill, { backgroundColor: bg }]}>
+      <Text style={styles.statPillIcon}>{icon}</Text>
+      <Text style={[styles.statPillValue, { color }]}>{value}</Text>
+      <Text style={styles.statPillLabel}>{label}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: "#F6F3F8",
+  layout: {
+    gap: 18,
   },
-
-  page: {
-    flex: 1,
-    backgroundColor: "#F6F3F8",
-  },
-
-  scrollContent: {
-    paddingTop: 7,
-  },
-
-  contentShell: {
-    width: "100%",
-    alignSelf: "center",
-  },
-
-  header: {
-    minHeight: 60,
+  hero: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 10,
+    gap: 16,
+    padding: 24,
+    borderRadius: 28,
+    backgroundColor: "#E5DCFE",
+    borderWidth: 1,
+    borderColor: "#D3C5FA",
   },
-
-  headerEyebrow: {
-    fontSize: 9,
-    letterSpacing: 1.6,
+  heroCopy: {
+    flex: 1,
+    minWidth: 260,
+    gap: 8,
+  },
+  eyebrow: {
+    fontSize: 11,
     fontWeight: "900",
-    color: "#948A98",
+    letterSpacing: 1.4,
+    color: "#5D3EB3",
   },
-
-  headerTitle: {
-    marginTop: 3,
-    fontSize: 25,
+  heroTitle: {
+    fontSize: 27,
     fontWeight: "900",
-    color: "#1D191F",
+    color: "#1B1528",
+    lineHeight: 35,
   },
-
-  headerTitleTablet: {
-    fontSize: 31,
+  heroSub: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#4B4163",
+    lineHeight: 21,
   },
-
-  parentButton: {
-    width: 42,
-    height: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 21,
-    backgroundColor: "#1A171C",
-  },
-
-  parentIcon: {
-    fontSize: 18,
-  },
-
-  pressed: {
-    transform: [{ scale: 0.96 }],
-    opacity: 0.88,
-  },
-
-  statusCard: {
-    minHeight: 48,
+  heroActions: {
     flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 9,
-    marginBottom: 10,
-    borderRadius: 18,
+    flexWrap: "wrap",
+    gap: 10,
+    marginTop: 6,
+  },
+  voiceBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 14,
     backgroundColor: "#FFFFFF",
   },
-
-  statusText: {
-    fontSize: 11,
-    fontWeight: "800",
-    color: "#5D5362",
+  voiceBtnActive: {
+    backgroundColor: "#E2F6DD",
   },
-
-  errorCard: {
-    minHeight: 68,
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
-    padding: 11,
-    borderWidth: 2,
-    borderColor: "#E5B13D",
-    borderRadius: 19,
-    backgroundColor: "#FFF4D4",
-  },
-
-  errorIcon: {
-    fontSize: 24,
-  },
-
-  errorCopy: {
-    flex: 1,
-    marginHorizontal: 9,
-  },
-
-  errorTitle: {
-    fontSize: 12,
+  voiceBtnText: {
+    fontSize: 13,
     fontWeight: "900",
-    color: "#332E35",
+    color: "#1F192B",
   },
-
-  errorText: {
-    marginTop: 2,
-    fontSize: 9,
-    lineHeight: 13,
-    fontWeight: "700",
-    color: "#776B77",
+  syncBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 14,
+    backgroundColor: "#1E1928",
   },
-
-  retryButton: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 15,
-    backgroundColor: "#1A171C",
-  },
-
-  retryText: {
-    fontSize: 10,
+  syncBtnText: {
+    fontSize: 13,
     fontWeight: "900",
     color: "#FFFFFF",
   },
-
-  hero: {
-    position: "relative",
-    overflow: "hidden",
-    borderRadius: 30,
-    backgroundColor: "#CBBBF2",
-  },
-
-  heroOrbOne: {
-    position: "absolute",
-    top: -66,
-    right: -50,
-    width: 185,
-    height: 185,
-    borderRadius: 93,
-    backgroundColor: "#B7A2EA",
-  },
-
-  heroOrbTwo: {
-    position: "absolute",
-    left: -48,
-    bottom: -68,
-    width: 160,
-    height: 160,
-    borderRadius: 80,
-    backgroundColor: "#E4B9F0",
-  },
-
-  heroCopy: {
-    zIndex: 3,
-    width: "61%",
-    paddingTop: 23,
-    paddingLeft: 20,
-  },
-
-  hello: {
+  syncMeta: {
     fontSize: 12,
-    fontWeight: "900",
-    color: "#5C4C79",
+    fontWeight: "600",
+    color: "#5D5275",
   },
-
-  heroTitle: {
-    marginTop: 6,
-    fontSize: 29,
-    lineHeight: 35,
-    fontWeight: "900",
-    color: "#171419",
+  mimiImg: {
+    width: 135,
+    height: 135,
   },
-
-  heroTitleSmall: {
-    fontSize: 25,
-    lineHeight: 30,
-  },
-
-  heroTitleTablet: {
-    fontSize: 39,
-    lineHeight: 46,
-  },
-
-  idChip: {
-    alignSelf: "flex-start",
-    minHeight: 42,
+  noticeCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 7,
-    marginTop: 10,
-    paddingHorizontal: 10,
-    borderRadius: 21,
-    backgroundColor: "rgba(255,255,255,0.82)",
-  },
-
-  idChipIcon: {
-    fontSize: 18,
-  },
-
-  idChipLabel: {
-    fontSize: 7,
-    letterSpacing: 1,
-    fontWeight: "900",
-    color: "#897E8E",
-  },
-
-  idChipValue: {
-    maxWidth: 140,
-    marginTop: 1,
-    fontSize: 11,
-    fontWeight: "900",
-    color: "#3C2A68",
-  },
-
-  guideCircle: {
-    position: "absolute",
-    right: 5,
-    bottom: 16,
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.4)",
-  },
-
-  guideImage: {
-    width: "100%",
-    height: "100%",
-  },
-
-  voiceButton: {
-    position: "absolute",
-    left: 15,
-    bottom: 12,
-    minHeight: 37,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 11,
-    borderRadius: 19,
-    backgroundColor: "#FFFFFF",
-  },
-
-  voiceButtonActive: {
-    backgroundColor: "#E1F6DD",
-  },
-
-  voiceIcon: {
-    fontSize: 13,
-  },
-
-  voiceText: {
-    fontSize: 10,
-    fontWeight: "900",
-    color: "#302A34",
-  },
-
-  overallCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 14,
-    padding: 15,
-    borderRadius: 24,
-    backgroundColor: "#FFFFFF",
-  },
-
-  progressRing: {
-    width: 88,
-    height: 88,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 10,
-    borderColor: "#7653BD",
-    borderRadius: 44,
-    backgroundColor: "#EEE7FF",
-  },
-
-  progressRingInner: {
-    width: 62,
-    height: 62,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 31,
-    backgroundColor: "#FFFFFF",
-  },
-
-  overallValue: {
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#5D3DA3",
-  },
-
-  overallValueTablet: {
-    fontSize: 24,
-  },
-
-  overallCopy: {
-    flex: 1,
-    marginLeft: 14,
-  },
-
-  overallEyebrow: {
-    fontSize: 8,
-    letterSpacing: 1.25,
-    fontWeight: "900",
-    color: "#9A919E",
-  },
-
-  overallTitle: {
-    marginTop: 2,
-    fontSize: 17,
-    fontWeight: "900",
-    color: "#282329",
-  },
-
-  overallText: {
-    marginTop: 3,
-    fontSize: 10,
-    fontWeight: "700",
-    color: "#756D78",
-  },
-
-  overallTrack: {
-    height: 9,
-    marginTop: 10,
-    overflow: "hidden",
-    borderRadius: 5,
-    backgroundColor: "#EDE9F0",
-  },
-
-  overallFill: {
-    height: "100%",
-    borderRadius: 5,
-    backgroundColor: "#7653BD",
-  },
-
-  statsRow: {
-    flexDirection: "row",
-    gap: 9,
-    marginTop: 12,
-  },
-
-  statCard: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: "center",
-    paddingHorizontal: 6,
-    paddingVertical: 12,
-    borderRadius: 21,
-  },
-
-  statIcon: {
-    fontSize: 21,
-  },
-
-  statValue: {
-    maxWidth: "100%",
-    marginTop: 3,
-    fontSize: 19,
-    fontWeight: "900",
-    color: "#29242B",
-  },
-
-  statLabel: {
-    marginTop: 1,
-    fontSize: 9,
-    fontWeight: "800",
-    color: "#766D78",
-  },
-
-  sectionTitle: {
-    marginTop: 23,
-    marginBottom: 12,
-    fontSize: 22,
-    fontWeight: "900",
-    color: "#1D191F",
-  },
-
-  subjectList: {
     gap: 10,
-  },
-
-  subjectCard: {
-    minHeight: 104,
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 13,
-    borderWidth: 1,
-    borderColor: "#E0DBE3",
-    borderBottomWidth: 5,
-    borderRadius: 23,
+    padding: 14,
+    borderRadius: 16,
     backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E4DDF0",
   },
-
-  subjectCardPressed: {
-    transform: [{ translateY: 2 }],
-    opacity: 0.92,
+  noticeText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#5C546B",
   },
-
-  subjectIconCircle: {
-    width: 54,
-    height: 54,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 4,
-    borderColor: "rgba(255,255,255,0.78)",
-    borderRadius: 27,
-  },
-
-  subjectIcon: {
-    fontSize: 26,
-  },
-
-  subjectCopy: {
-    flex: 1,
-    marginLeft: 12,
-  },
-
-  subjectTopRow: {
+  errorCard: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    gap: 12,
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: "#FFF1F1",
+    borderWidth: 1,
+    borderColor: "#F4CACA",
   },
-
-  subjectName: {
+  errorText: {
     flex: 1,
-    marginRight: 8,
-    fontSize: 16,
-    fontWeight: "900",
-    color: "#29242B",
-  },
-
-  subjectNameTablet: {
-    fontSize: 20,
-  },
-
-  subjectPercent: {
-    fontSize: 14,
-    fontWeight: "900",
-    color: "#7553BA",
-  },
-
-  chapterCount: {
-    marginTop: 3,
-    fontSize: 9,
+    fontSize: 13,
     fontWeight: "700",
-    color: "#7B727D",
+    color: "#B91C1C",
   },
-
-  subjectTrack: {
-    height: 8,
-    marginTop: 9,
-    overflow: "hidden",
-    borderRadius: 4,
-    backgroundColor: "#ECE8EF",
+  retryBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: "#DC2626",
   },
-
-  subjectFill: {
-    height: "100%",
-    borderRadius: 4,
+  retryBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#FFFFFF",
   },
-
-  subjectArrow: {
-    marginLeft: 9,
-    marginTop: -3,
-    fontSize: 27,
-    color: "#777079",
+  metricsRow: {
+    flexDirection: "row",
+    gap: 16,
   },
-
-  emptyCard: {
-    alignItems: "center",
-    padding: 19,
-    borderRadius: 22,
-    backgroundColor: "#FFFFFF",
+  metricsRowStack: {
+    flexDirection: "column",
   },
-
-  emptyIcon: {
-    fontSize: 31,
-  },
-
-  emptyTitle: {
-    marginTop: 7,
-    fontSize: 15,
-    fontWeight: "900",
-    color: "#2D282F",
-  },
-
-  emptyText: {
-    marginTop: 4,
-    fontSize: 10,
-    lineHeight: 16,
-    fontWeight: "700",
-    color: "#776E79",
-    textAlign: "center",
-  },
-
-  tipCard: {
-    minHeight: 82,
+  overallCard: {
+    flex: 1.1,
     flexDirection: "row",
     alignItems: "center",
-    marginTop: 17,
-    padding: 13,
-    borderRadius: 22,
-    backgroundColor: "#FFF2C9",
-  },
-
-  tipIconCircle: {
-    width: 48,
-    height: 48,
-    alignItems: "center",
-    justifyContent: "center",
+    gap: 16,
+    padding: 20,
     borderRadius: 24,
     backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E4DDF0",
   },
-
-  tipIcon: {
-    fontSize: 23,
-  },
-
-  tipCopy: {
-    flex: 1,
-    marginHorizontal: 11,
-  },
-
-  tipTitle: {
-    fontSize: 12,
-    fontWeight: "900",
-    color: "#755300",
-  },
-
-  tipText: {
-    marginTop: 3,
-    fontSize: 10,
-    lineHeight: 15,
-    fontWeight: "700",
-    color: "#725E2E",
-  },
-
-  tipVoiceButton: {
-    width: 38,
-    height: 38,
+  ringBox: {
+    width: 78,
+    height: 78,
+    borderRadius: 39,
+    borderWidth: 6,
+    borderColor: "#6D4EC9",
+    backgroundColor: "#F5F1FF",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 19,
-    backgroundColor: "#FFFFFF",
   },
-
-  tipVoiceIcon: {
-    fontSize: 17,
+  ringValue: {
+    fontSize: 20,
+    fontWeight: "900",
+    color: "#4E32A1",
   },
-
-  bottomNavShell: {
-    paddingTop: 5,
-    paddingBottom: 7,
-    backgroundColor: "#F6F3F8",
+  overallCopy: {
+    flex: 1,
+    gap: 6,
   },
-
-  bottomNavInner: {
+  overallTitle: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: "#1F192B",
+  },
+  overallSub: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#665E75",
+  },
+  track: {
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: "#EFEBF7",
+    overflow: "hidden",
+  },
+  fill: {
+    height: "100%",
+    borderRadius: 5,
+    backgroundColor: "#54B948",
+  },
+  statGrid: {
+    flex: 1,
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  statPill: {
+    flex: 1,
+    minWidth: 110,
+    padding: 14,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 3,
+  },
+  statPillIcon: {
+    fontSize: 22,
+  },
+  statPillValue: {
+    fontSize: 22,
+    fontWeight: "900",
+  },
+  statPillLabel: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#574F66",
+  },
+  columns: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 18,
+  },
+  columnsStack: {
+    flexDirection: "column",
+  },
+  card: {
+    flex: 1,
     width: "100%",
-    alignSelf: "center",
+    padding: 20,
+    borderRadius: 24,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E4DDF0",
+    gap: 14,
+  },
+  sideCol: {
+    flex: 0.95,
+    width: "100%",
+    gap: 16,
+  },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: "#1F192B",
+  },
+  subjectList: {
+    gap: 12,
+  },
+  subjectRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
+    padding: 14,
+    borderRadius: 18,
+    backgroundColor: "#FAF9FD",
+    borderWidth: 1,
+    borderColor: "#EAE4F3",
+  },
+  subjectIconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  subjectIcon: {
+    fontSize: 24,
+  },
+  subjectCopy: {
+    flex: 1,
+    gap: 4,
+  },
+  subjectTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  subjectName: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: "#1F192B",
+  },
+  subjectPct: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#5D3EB3",
+  },
+  subjectMeta: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#6C647A",
+  },
+  badgeGrid: {
+    gap: 10,
+  },
+  badgeCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    padding: 13,
+    borderRadius: 16,
+    backgroundColor: "#F5F1FF",
+    borderWidth: 1,
+    borderColor: "#DDD2FA",
+  },
+  badgeLocked: {
+    backgroundColor: "#F7F6FA",
+    borderColor: "#E6E2EE",
+    opacity: 0.65,
+  },
+  badgeIcon: {
+    fontSize: 28,
+  },
+  badgeCopy: {
+    flex: 1,
+  },
+  badgeTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#1F192B",
+  },
+  badgeDesc: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#665E75",
+  },
+  emptyText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#6D657A",
+    lineHeight: 20,
+  },
+  historyList: {
+    gap: 8,
+  },
+  historyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: "#FAF9FD",
+    borderWidth: 1,
+    borderColor: "#EAE4F3",
+  },
+  historyCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  historyTitle: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#1F192B",
+  },
+  historySub: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#6D657A",
+  },
+  starChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 10,
+    backgroundColor: "#FFF3BF",
+  },
+  starChipText: {
+    fontSize: 12,
+    fontWeight: "900",
+    color: "#8A5A00",
+  },
+  pressed: {
+    transform: [{ scale: 0.98 }],
+    opacity: 0.9,
+  },
+  disabled: {
+    opacity: 0.6,
   },
 });

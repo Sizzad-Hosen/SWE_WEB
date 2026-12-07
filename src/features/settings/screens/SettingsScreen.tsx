@@ -1,1210 +1,901 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   Linking,
+  Modal,
   Pressable,
   ScrollView,
   Share,
   StyleSheet,
   Text,
+  TextInput,
   useWindowDimensions,
   View,
 } from "../../../web/dom";
-import { SafeAreaView } from "../../../web/safe-area";
 
-import { BottomNav } from "../../../components/BottomNav";
+import { WebAppShell } from "../../../components/WebAppShell";
 import { env } from "../../../config/env";
 import { isSupabaseConfigured } from "../../../config/supabase";
+import { useAuth } from "../../../contexts/AuthContext";
 import type { ScreenProps } from "../../../navigation/routes";
+import { adminService, type AdminUser } from "../../admin/services/adminService";
+import { useGamificationStore } from "../../gamification/store/gamificationStore";
 import { useStudentStore } from "../../student/store/studentStore";
 
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "2.0.0";
+
+const AVATAR_OPTIONS: Array<{ key: "tiger-1" | "lion-1" | "panda-1"; emoji: string; label: string }> = [
+  { key: "tiger-1", emoji: "🐯", label: "বাঘ" },
+  { key: "lion-1", emoji: "🦁", label: "সিংহ" },
+  { key: "panda-1", emoji: "🐼", label: "পান্ডা" },
+];
 
 export default function SettingsScreen({
   navigation,
 }: ScreenProps<"Settings">) {
   const { width } = useWindowDimensions();
+  const isWide = width >= 760;
 
-  const isSmallPhone = width < 360;
-  const isTablet = width >= 700;
+  const student = useStudentStore((state) => state.student);
+  const refreshParentLink = useStudentStore((state) => state.linkParent);
+  const updateProfile = useStudentStore((state) => state.updateProfile);
+  const logoutStudent = useStudentStore((state) => state.logoutStudent);
+  const syncCloudProgress = useStudentStore((state) => state.syncCloudProgress);
 
-  const maxWidth = isTablet ? 760 : 560;
-  const horizontalPadding = isSmallPhone
-    ? 12
-    : isTablet
-      ? 28
-      : 16;
+  const lastSyncAt = useGamificationStore((state) => state.lastSyncAt);
+  const { user: parentUser, isAuthenticated: parentLoggedIn, logout: logoutParent } = useAuth();
 
-  const student = useStudentStore(
-    (state) => state.student,
+  const [nickname, setNickname] = useState(student?.nickname ?? "");
+  const [selectedClass, setSelectedClass] = useState(student?.classLevel ?? 1);
+  const [selectedAvatarKey, setSelectedAvatarKey] = useState<"tiger-1" | "lion-1" | "panda-1">(
+    student?.avatar === "🦁" ? "lion-1" : student?.avatar === "🐼" ? "panda-1" : "tiger-1",
   );
-  const refreshParentLink = useStudentStore(
-    (state) => state.linkParent,
-  );
+  const [savingProfile, setSavingProfile] = useState(false);
 
-  const [refreshingLink, setRefreshingLink] =
-    useState(false);
+  const [showRecoveryCode, setShowRecoveryCode] = useState(false);
+  const [refreshingLink, setRefreshingLink] = useState(false);
+  const [syncingCloud, setSyncingCloud] = useState(false);
+  const [adminUser, setAdminUser] = useState<AdminUser | null>(null);
+  const [privacyModalOpen, setPrivacyModalOpen] = useState(false);
 
-  const openUrl = async (
-    url: string,
-    title: string,
-    missingMessage: string,
-  ) => {
-    if (!url) {
-      Alert.alert(title, missingMessage);
-      return;
-    }
-
-    try {
-      const supported =
-        await Linking.canOpenURL(url);
-
-      if (!supported) {
-        Alert.alert(
-          "লিংক খোলা যায়নি",
-          "এই device-এ linkটি খোলা যাচ্ছে না।",
-        );
-        return;
-      }
-
-      await Linking.openURL(url);
-    } catch {
-      Alert.alert(
-        "লিংক খোলা যায়নি",
-        "Internet connection পরীক্ষা করে আবার চেষ্টা করুন।",
+  useEffect(() => {
+    if (student) {
+      setNickname(student.nickname);
+      setSelectedClass(student.classLevel);
+      setSelectedAvatarKey(
+        student.avatar === "🦁" ? "lion-1" : student.avatar === "🐼" ? "panda-1" : "tiger-1",
       );
+    }
+  }, [student]);
+
+  const loadAdminStatus = useCallback(async () => {
+    try {
+      const current = await adminService.getCurrentAdmin();
+      setAdminUser(current);
+    } catch {
+      setAdminUser(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadAdminStatus();
+  }, [loadAdminStatus]);
+
+  const handleSaveProfile = async () => {
+    if (!student) return;
+    setSavingProfile(true);
+    try {
+      await updateProfile({
+        nickname: nickname.trim() || student.nickname,
+        classLevel: selectedClass,
+        avatarKey: selectedAvatarKey,
+      });
+      Alert.alert(
+        "Profile Updated",
+        "শিক্ষার্থীর নাম, শ্রেণি এবং অ্যাভাটার সংরক্ষণ করা হয়েছে।",
+      );
+    } catch (err) {
+      Alert.alert(
+        "Update ব্যর্থ",
+        err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
+      );
+    } finally {
+      setSavingProfile(false);
     }
   };
 
-  const shareStudentId = async () => {
-    if (!student) {
-      Alert.alert(
-        "Student profile নেই",
-        "আগে student profile তৈরি করুন।",
-      );
-      return;
-    }
-
+  const shareRecoveryDetails = async () => {
+    if (!student) return;
     try {
       await Share.share({
-        title: "NCTB Kids Student ID",
+        title: "NCTB Kids Student Recovery Details",
         message:
-          `NCTB Kids Student ID: ${student.studentCode}\n` +
-          `Class: ${student.classLevel}\n\n` +
-          "Parent Dashboard থেকে এই ID ব্যবহার করে link request পাঠানো যাবে।",
+          `Student ID: ${student.studentCode}\n` +
+          (student.recoveryCode ? `Recovery Code: ${student.recoveryCode}\n` : "") +
+          `Class: ${student.classLevel}`,
       });
     } catch {
-      Alert.alert(
-        "Share করা যায়নি",
-        "আবার চেষ্টা করুন।",
-      );
+      Alert.alert("Copy করা যায়নি", "Student ID ও Recovery Code লিখে রাখুন।");
     }
   };
 
-  const handleRefreshParentLink =
-    async () => {
-      if (!student) {
-        return;
-      }
-
-      setRefreshingLink(true);
-
-      try {
-        await refreshParentLink();
-
-        const updated =
-          useStudentStore.getState().student;
-
-        Alert.alert(
-          "Parent link status",
-          updated?.parentLinked
-            ? "এই Student profile Parent account-এর সঙ্গে linked আছে।"
-            : "এখনো Parent account linked হয়নি। Parent Dashboard থেকে Student ID দিয়ে request পাঠান।",
-        );
-      } catch (error) {
-        Alert.alert(
-          "Status update হয়নি",
-          error instanceof Error
-            ? error.message
-            : "আবার চেষ্টা করুন।",
-        );
-      } finally {
-        setRefreshingLink(false);
-      }
-    };
-
-  const openDeviceSettings = async () => {
+  const handleRefreshParentLink = async () => {
+    if (!student) return;
+    setRefreshingLink(true);
     try {
-      await Linking.openSettings();
-    } catch {
+      await refreshParentLink();
+      const updated = useStudentStore.getState().student;
       Alert.alert(
-        "Settings খোলা যায়নি",
-        "Device settings manually খুলুন।",
+        "Parent Link Status",
+        updated?.parentLinked
+          ? "এই Student profile Parent account-এর সঙ্গে যুক্ত আছে।"
+          : "এখনো কোনো Parent account যুক্ত হয়নি। Parent Dashboard থেকে Student ID দিয়ে request পাঠান।",
       );
+    } catch (err) {
+      Alert.alert(
+        "Status Update হয়নি",
+        err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
+      );
+    } finally {
+      setRefreshingLink(false);
     }
+  };
+
+  const handleCloudSync = async () => {
+    setSyncingCloud(true);
+    try {
+      await syncCloudProgress();
+      Alert.alert("Sync সম্পন্ন", "Supabase cloud থেকে সর্বশেষ তথ্য আনা হয়েছে।");
+    } catch (err) {
+      Alert.alert(
+        "Sync হয়নি",
+        err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
+      );
+    } finally {
+      setSyncingCloud(false);
+    }
+  };
+
+  const confirmStudentLogout = () => {
+    const backupInfo = student?.recoveryCode
+      ? `\n\nStudent ID: ${student.studentCode}\nRecovery Code: ${student.recoveryCode}\n\nএই তথ্যগুলো সংরক্ষণ করে রাখুন যাতে পরে আবার প্রোফাইল ফিরিয়ে আনতে পারেন।`
+      : student?.studentCode
+        ? `\n\nStudent ID: ${student.studentCode}`
+        : "";
+
+    Alert.alert(
+      "Student Account থেকে Logout?",
+      `Logout করলে এই device থেকে বর্তমান শিক্ষার্থী প্রোফাইল সরে যাবে এবং আপনি নতুন Class বা অন্য Student অ্যাকাউন্টে প্রবেশ করতে পারবেন।${backupInfo}`,
+      [
+        { text: "বাতিল", style: "cancel" },
+        {
+          text: "Logout করি",
+          style: "destructive",
+          onPress: () => {
+            void logoutStudent();
+          },
+        },
+      ],
+    );
+  };
+
+  const confirmParentLogout = () => {
+    Alert.alert(
+      "Parent Account থেকে Logout?",
+      "Logout করলে Parent Dashboard দেখতে আবার login করতে হবে।",
+      [
+        { text: "না", style: "cancel" },
+        {
+          text: "Parent Logout",
+          style: "destructive",
+          onPress: () => {
+            void logoutParent().then(() => {
+              Alert.alert("Logged out", "Parent account থেকে সফলভাবে logout হয়েছে।");
+            });
+          },
+        },
+      ],
+    );
+  };
+
+  const confirmAdminLogout = () => {
+    Alert.alert(
+      "Admin Panel থেকে Logout?",
+      "Admin session বন্ধ করতে চান?",
+      [
+        { text: "না", style: "cancel" },
+        {
+          text: "Admin Logout",
+          style: "destructive",
+          onPress: () => {
+            void adminService.logout().then(() => {
+              setAdminUser(null);
+              Alert.alert("Logged out", "Admin session থেকে logout হয়েছে।");
+            });
+          },
+        },
+      ],
+    );
+  };
+
+  const openPrivacy = () => {
+    if (env.PRIVACY_POLICY_URL) {
+      void Linking.openURL(env.PRIVACY_POLICY_URL);
+      return;
+    }
+    setPrivacyModalOpen(true);
+  };
+
+  const openDeletion = () => {
+    if (env.ACCOUNT_DELETION_URL) {
+      void Linking.openURL(env.ACCOUNT_DELETION_URL);
+      return;
+    }
+    Alert.alert(
+      "Account ও Data Deletion",
+      "আপনি চাইলে এই device থেকে Student Logout করে লোকাল ডেটা মুছতে পারেন, অথবা Parent Dashboard থেকে account deletion অনুরোধ পাঠাতে পারেন।",
+    );
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <View style={styles.page}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={[
-            styles.scrollContent,
-            {
-              paddingHorizontal:
-                horizontalPadding,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.shell,
-              { maxWidth },
-            ]}
-          >
-            <View style={styles.header}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="ফিরে যাই"
-                onPress={() =>
-                  navigation.goBack()
-                }
-                style={({ pressed }) => [
-                  styles.backButton,
-                  pressed && styles.pressed,
-                ]}
-              >
-                <Text style={styles.backIcon}>
-                  ‹
-                </Text>
-              </Pressable>
-
-              <View style={styles.headerCopy}>
-                <Text
-                  style={styles.headerEyebrow}
-                >
-                  APP CONTROL
-                </Text>
-                <Text style={styles.headerTitle}>
-                  Settings
-                </Text>
-              </View>
-
-              <View style={styles.headerSpacer} />
-            </View>
-
-            <View style={styles.hero}>
-              <View style={styles.heroOrbOne} />
-              <View style={styles.heroOrbTwo} />
-
-              <View style={styles.heroCopy}>
-                <Text style={styles.heroEyebrow}>
-                  NCTB KIDS
-                </Text>
-                <Text
-                  style={[
-                    styles.heroTitle,
-                    isSmallPhone &&
-                      styles.heroTitleSmall,
-                    isTablet &&
-                      styles.heroTitleTablet,
-                  ]}
-                >
-                  নিরাপদ শেখার
-                  {"\n"}সব নিয়ন্ত্রণ
-                </Text>
-                <Text style={styles.heroText}>
-                  Student profile, Parent access,
-                  privacy এবং app information এক
-                  জায়গায়।
-                </Text>
-              </View>
-
-              <View
-                style={styles.heroIconCircle}
-              >
-                <Text style={styles.heroIcon}>
-                  ⚙️
-                </Text>
-              </View>
-
-              <View style={styles.versionBadge}>
-                <Text
-                  style={styles.versionBadgeIcon}
-                >
-                  📱
-                </Text>
-                <Text
-                  style={styles.versionBadgeText}
-                >
-                  Version {APP_VERSION}
-                </Text>
-              </View>
-            </View>
-
-            <SectionTitle
-              eyebrow="STUDENT PROFILE"
-              title="শিক্ষার্থীর তথ্য"
-            />
-
-            <View style={styles.profileCard}>
-              <View style={styles.profileTop}>
-                <View
-                  style={
-                    styles.studentAvatarCircle
-                  }
-                >
-                  <Text
-                    style={styles.studentAvatar}
-                  >
-                    {student?.avatar ?? "🐯"}
-                  </Text>
+    <WebAppShell
+      navigation={navigation}
+      active="Settings"
+      title="Settings & Account"
+      subtitle="Profile, Cloud Sync, Logout & Controls"
+      onBack={() => navigation.goBack()}
+    >
+      <View style={styles.layout}>
+        <View style={[styles.columns, !isWide && styles.columnsStack]}>
+          {/* Left Column: Student Profile & Credentials */}
+          <View style={styles.col}>
+            <View style={styles.card}>
+              <View style={styles.cardTop}>
+                <View style={styles.avatarLg}>
+                  <Text style={styles.avatarLgText}>{student?.avatar ?? "🐯"}</Text>
                 </View>
-
-                <View style={styles.profileCopy}>
-                  <Text
-                    style={styles.profileName}
-                    numberOfLines={1}
-                  >
-                    {student?.nickname &&
-                    student.nickname !== "তুমি"
+                <View style={styles.cardTopCopy}>
+                  <Text style={styles.eyebrow}>STUDENT PROFILE</Text>
+                  <Text style={styles.cardTitle}>
+                    {student?.nickname && student.nickname !== "তুমি"
                       ? student.nickname
                       : "NCTB Kids Student"}
                   </Text>
-
-                  <Text
-                    style={styles.profileClass}
-                  >
-                    {student
-                      ? `Class ${student.classLevel}`
-                      : "Profile unavailable"}
-                  </Text>
-                </View>
-
-                <View
-                  style={[
-                    styles.linkBadge,
-                    student?.parentLinked
-                      ? styles.linkBadgeActive
-                      : styles.linkBadgeInactive,
-                  ]}
-                >
-                  <Text
-                    style={[
-                      styles.linkBadgeText,
-                      student?.parentLinked
-                        ? styles.linkBadgeTextActive
-                        : styles.linkBadgeTextInactive,
-                    ]}
-                  >
-                    {student?.parentLinked
-                      ? "Linked"
-                      : "Guest"}
+                  <Text style={styles.cardMeta}>
+                    Class {student?.classLevel ?? 1} ·{" "}
+                    {student?.parentLinked ? "Parent Linked ✓" : "Guest Profile"}
                   </Text>
                 </View>
               </View>
 
-              {student ? (
-                <View style={styles.studentIdCard}>
-                  <View
-                    style={
-                      styles.studentIdIconCircle
-                    }
-                  >
-                    <Text
-                      style={styles.studentIdIcon}
-                    >
-                      🪪
-                    </Text>
-                  </View>
+              <Text style={styles.fieldLabel}>শিক্ষার্থীর নাম / ডাকনাম</Text>
+              <TextInput
+                value={nickname}
+                onChangeText={setNickname}
+                placeholder="তোমার নাম লিখো"
+                style={styles.input}
+              />
 
-                  <View
-                    style={styles.studentIdCopy}
-                  >
-                    <Text
-                      style={styles.studentIdLabel}
+              <Text style={styles.fieldLabel}>অ্যাভাটার বেছে নাও</Text>
+              <View style={styles.chipRow}>
+                {AVATAR_OPTIONS.map((opt) => {
+                  const active = selectedAvatarKey === opt.key;
+                  return (
+                    <Pressable
+                      key={opt.key}
+                      onPress={() => setSelectedAvatarKey(opt.key)}
+                      style={[styles.choiceChip, active && styles.choiceChipActive]}
                     >
-                      STUDENT ID
-                    </Text>
-                    <Text
-                      style={styles.studentIdValue}
-                      numberOfLines={1}
-                      adjustsFontSizeToFit
+                      <Text style={styles.choiceEmoji}>{opt.emoji}</Text>
+                      <Text
+                        style={[
+                          styles.choiceText,
+                          active && styles.choiceTextActive,
+                        ]}
+                      >
+                        {opt.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Text style={styles.fieldLabel}>শ্রেণি (Class Level)</Text>
+              <View style={styles.chipRow}>
+                {[1, 2, 3].map((lvl) => {
+                  const active = selectedClass === lvl;
+                  return (
+                    <Pressable
+                      key={lvl}
+                      onPress={() => setSelectedClass(lvl)}
+                      style={[styles.choiceChip, active && styles.choiceChipActive]}
                     >
+                      <Text
+                        style={[
+                          styles.choiceText,
+                          active && styles.choiceTextActive,
+                        ]}
+                      >
+                        Class {lvl}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+
+              <Pressable
+                disabled={savingProfile}
+                onPress={() => void handleSaveProfile()}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  savingProfile && styles.disabled,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.primaryBtnText}>
+                  {savingProfile ? "সংরক্ষণ হচ্ছে..." : "প্রোফাইল সংরক্ষণ করুন ✓"}
+                </Text>
+              </Pressable>
+            </View>
+
+            {/* Credentials & Backup Card */}
+            {student ? (
+              <View style={styles.card}>
+                <Text style={styles.eyebrow}>BACKUP & PARENT LINKING</Text>
+                <Text style={styles.cardTitle}>Student ID ও Recovery তথ্য</Text>
+
+                <View style={styles.credBox}>
+                  <View style={styles.credRow}>
+                    <Text style={styles.credLabel}>STUDENT ID</Text>
+                    <Text style={styles.credVal} selectable>
                       {student.studentCode}
                     </Text>
                   </View>
 
+                  {student.recoveryCode ? (
+                    <View style={styles.credRow}>
+                      <Text style={styles.credLabel}>RECOVERY CODE</Text>
+                      <View style={styles.recoveryRow}>
+                        <Text style={styles.credVal} selectable>
+                          {showRecoveryCode ? student.recoveryCode : "••••-••••"}
+                        </Text>
+                        <Pressable
+                          onPress={() => setShowRecoveryCode((v) => !v)}
+                          style={styles.smallBtn}
+                        >
+                          <Text style={styles.smallBtnText}>
+                            {showRecoveryCode ? "লুকাও" : "দেখো"}
+                          </Text>
+                        </Pressable>
+                      </View>
+                    </View>
+                  ) : null}
+                </View>
+
+                <View style={styles.btnPair}>
                   <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Student ID share করি"
-                    onPress={() =>
-                      void shareStudentId()
-                    }
-                    style={({ pressed }) => [
-                      styles.shareButton,
-                      pressed && styles.pressed,
-                    ]}
+                    onPress={() => void shareRecoveryDetails()}
+                    style={styles.secondaryBtn}
                   >
-                    <Text
-                      style={styles.shareIcon}
-                    >
-                      ↗
+                    <Text style={styles.secondaryBtnText}>↗ Copy / Share ID</Text>
+                  </Pressable>
+                  <Pressable
+                    disabled={refreshingLink}
+                    onPress={() => void handleRefreshParentLink()}
+                    style={styles.secondaryBtn}
+                  >
+                    <Text style={styles.secondaryBtnText}>
+                      {refreshingLink ? "চেক হচ্ছে..." : "↻ Link Status"}
                     </Text>
                   </Pressable>
                 </View>
+              </View>
+            ) : null}
+          </View>
+
+          {/* Right Column: Session / Logout & Portals & App Info */}
+          <View style={styles.col}>
+            <View style={styles.card}>
+              <Text style={styles.eyebrow}>ACCOUNT & SESSION CONTROL</Text>
+              <Text style={styles.cardTitle}>Logout ও Portal Access</Text>
+
+              {/* Student Logout */}
+              <View style={styles.sessionBox}>
+                <View style={styles.sessionInfo}>
+                  <Text style={styles.sessionTitle}>🧒 Student Session</Text>
+                  <Text style={styles.sessionSub}>
+                    {student
+                      ? `${student.studentCode} · Class ${student.classLevel}`
+                      : "কোনো student profile চালু নেই"}
+                  </Text>
+                </View>
+                {student ? (
+                  <Pressable
+                    onPress={confirmStudentLogout}
+                    style={({ pressed }) => [styles.logoutBtn, pressed && styles.pressed]}
+                  >
+                    <Text style={styles.logoutBtnText}>↪ Student Logout</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              {/* Parent Session */}
+              <View style={styles.sessionBox}>
+                <View style={styles.sessionInfo}>
+                  <Text style={styles.sessionTitle}>👪 Parent Account</Text>
+                  <Text style={styles.sessionSub}>
+                    {parentLoggedIn
+                      ? `${parentUser?.name} (${parentUser?.email})`
+                      : "Logged out — child progress ও donations দেখতে login করুন"}
+                  </Text>
+                </View>
+                <View style={styles.sessionBtns}>
+                  <Pressable
+                    onPress={() =>
+                      navigation.navigate("AdultGate", { destination: "parent" })
+                    }
+                    style={styles.portalBtn}
+                  >
+                    <Text style={styles.portalBtnText}>
+                      {parentLoggedIn ? "Dashboard" : "Parent Login"}
+                    </Text>
+                  </Pressable>
+                  {parentLoggedIn ? (
+                    <Pressable
+                      onPress={confirmParentLogout}
+                      style={styles.logoutBtn}
+                    >
+                      <Text style={styles.logoutBtnText}>Logout</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+
+              {/* Admin Session */}
+              <View style={styles.sessionBox}>
+                <View style={styles.sessionInfo}>
+                  <Text style={styles.sessionTitle}>🛠️ Admin Studio</Text>
+                  <Text style={styles.sessionSub}>
+                    {adminUser
+                      ? `${adminUser.name} (${adminUser.role})`
+                      : "Curriculum, activities এবং quiz management"}
+                  </Text>
+                </View>
+                <View style={styles.sessionBtns}>
+                  <Pressable
+                    onPress={() =>
+                      navigation.navigate("AdultGate", { destination: "admin" })
+                    }
+                    style={styles.portalBtn}
+                  >
+                    <Text style={styles.portalBtnText}>
+                      {adminUser ? "Admin Panel" : "Admin Login"}
+                    </Text>
+                  </Pressable>
+                  {adminUser ? (
+                    <Pressable
+                      onPress={confirmAdminLogout}
+                      style={styles.logoutBtn}
+                    >
+                      <Text style={styles.logoutBtnText}>Logout</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              </View>
+            </View>
+
+            {/* Cloud & Safety */}
+            <View style={styles.card}>
+              <Text style={styles.eyebrow}>CLOUD & SAFETY</Text>
+              <Text style={styles.cardTitle}>Backend Sync ও নিরাপত্তা</Text>
+
+              <View style={styles.pillGrid}>
+                <InfoTile label="Version" value={APP_VERSION} />
+                <InfoTile
+                  label="Supabase Cloud"
+                  value={isSupabaseConfigured ? "Connected ✓" : "Offline"}
+                />
+                <InfoTile
+                  label="Curriculum"
+                  value={env.USE_REMOTE_CURRICULUM ? "Remote DB" : "Local"}
+                />
+              </View>
+
+              {lastSyncAt ? (
+                <Text style={styles.syncNote}>
+                  সর্বশেষ Cloud Sync: {new Date(lastSyncAt).toLocaleString("bn-BD")}
+                </Text>
               ) : null}
 
               <Pressable
-                accessibilityRole="button"
-                disabled={
-                  !student || refreshingLink
-                }
-                onPress={() =>
-                  void handleRefreshParentLink()
-                }
-                style={({ pressed }) => [
-                  styles.refreshButton,
-                  (!student ||
-                    refreshingLink) &&
-                    styles.disabled,
-                  pressed &&
-                    !refreshingLink &&
-                    styles.pressed,
-                ]}
+                disabled={syncingCloud}
+                onPress={() => void handleCloudSync()}
+                style={styles.secondaryBtn}
               >
-                <Text
-                  style={styles.refreshIcon}
-                >
-                  {refreshingLink ? "…" : "↻"}
-                </Text>
-                <Text
-                  style={styles.refreshText}
-                >
-                  {refreshingLink
-                    ? "Status update হচ্ছে…"
-                    : "Parent link status refresh"}
+                <Text style={styles.secondaryBtnText}>
+                  {syncingCloud ? "Sync হচ্ছে..." : "☁️ Supabase থেকে Progress Sync করুন"}
                 </Text>
               </Pressable>
-            </View>
 
-            <SectionTitle
-              eyebrow="ADULT AREA"
-              title="Parent ও Admin"
-            />
-
-            <View style={styles.menuCard}>
-              <SettingRow
-                icon="👪"
-                iconBackground="#EEE6FF"
-                title="Parent Area"
-                subtitle="Child linking ও progress dashboard"
-                onPress={() =>
-                  navigation.navigate(
-                    "AdultGate",
-                    {
-                      destination: "parent",
-                    },
-                  )
-                }
-              />
-              <SettingRow
-                icon="🛠️"
-                iconBackground="#E3F1FA"
-                title="Admin Panel"
-                subtitle="Curriculum ও quiz content management"
-                onPress={() =>
-                  navigation.navigate(
-                    "AdultGate",
-                    {
-                      destination: "admin",
-                    },
-                  )
-                }
-              />
-              <SettingRow
-                icon="❤️"
-                iconBackground="#FFE3EC"
-                title="সহযোগিতা করুন"
-                subtitle="University prototype donation screen"
-                onPress={() =>
-                  navigation.navigate("Donation")
-                }
-                last
-              />
-            </View>
-
-            <SectionTitle
-              eyebrow="PRIVACY & SAFETY"
-              title="গোপনীয়তা ও নিরাপত্তা"
-            />
-
-            <View style={styles.menuCard}>
-              <SettingRow
-                icon="🛡️"
-                iconBackground="#E4F4E1"
-                title="Privacy Policy"
-                subtitle={
-                  env.PRIVACY_POLICY_URL
-                    ? "আপনার data কীভাবে ব্যবহৃত হয়"
-                    : "URL এখনো configure করা হয়নি"
-                }
-                onPress={() =>
-                  void openUrl(
-                    env.PRIVACY_POLICY_URL,
-                    "Privacy Policy",
-                    "EXPO_PUBLIC_PRIVACY_POLICY_URL এখনো configure করা হয়নি।",
-                  )
-                }
-              />
-              <SettingRow
-                icon="🗑️"
-                iconBackground="#FFE7E7"
-                title="Account ও data deletion"
-                subtitle={
-                  env.ACCOUNT_DELETION_URL
-                    ? "Parent account deletion request"
-                    : "Request URL configure করা হয়নি"
-                }
-                danger
-                onPress={() =>
-                  void openUrl(
-                    env.ACCOUNT_DELETION_URL,
-                    "Account deletion",
-                    "EXPO_PUBLIC_ACCOUNT_DELETION_URL এখনো configure করা হয়নি।",
-                  )
-                }
-              />
-              <SettingRow
-                icon="📱"
-                iconBackground="#FFF1C8"
-                title="Device app settings"
-                subtitle="Permissions ও system settings"
-                onPress={() =>
-                  void openDeviceSettings()
-                }
-                last
-              />
-            </View>
-
-            <SectionTitle
-              eyebrow="APP INFORMATION"
-              title="App সম্পর্কে"
-            />
-
-            <View style={styles.aboutCard}>
-              <View style={styles.appLogoCircle}>
-                <Text style={styles.appLogo}>
-                  📚
-                </Text>
-              </View>
-
-              <Text style={styles.appName}>
-                NCTB Kids
-              </Text>
-              <Text style={styles.appDescription}>
-                Classes 1–3-এর জন্য Bangla-first
-                interactive NCTB learning app।
-              </Text>
-
-              <View style={styles.infoGrid}>
-                <InfoPill
-                  label="Version"
-                  value={APP_VERSION}
-                />
-                <InfoPill
-                  label="Curriculum"
-                  value={
-                    env.USE_REMOTE_CURRICULUM
-                      ? "Remote"
-                      : "Local"
-                  }
-                />
-                <InfoPill
-                  label="Cloud"
-                  value={
-                    isSupabaseConfigured
-                      ? "Connected"
-                      : "Offline"
-                  }
-                />
-              </View>
-
-              <View style={styles.safetyNote}>
-                <Text
-                  style={styles.safetyNoteIcon}
+              <View style={styles.menuList}>
+                <Pressable onPress={openPrivacy} style={styles.menuRow}>
+                  <Text style={styles.menuText}>🛡️ Privacy Policy ও শিশু নিরাপত্তা</Text>
+                  <Text style={styles.menuArrow}>›</Text>
+                </Pressable>
+                <Pressable onPress={openDeletion} style={styles.menuRow}>
+                  <Text style={[styles.menuText, { color: "#B91C1C" }]}>
+                    🗑️ Account ও Data Deletion
+                  </Text>
+                  <Text style={styles.menuArrow}>›</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => navigation.navigate("Donation")}
+                  style={styles.menuRow}
                 >
-                  🌱
-                </Text>
-                <Text
-                  style={styles.safetyNoteText}
-                >
-                  শিশুদের জন্য সহজ, ad-free এবং
-                  low-distraction শেখার অভিজ্ঞতা
-                  তৈরি করাই এই app-এর লক্ষ্য।
-                </Text>
+                  <Text style={styles.menuText}>❤️ সহযোগিতা করুন (Support)</Text>
+                  <Text style={styles.menuArrow}>›</Text>
+                </Pressable>
               </View>
             </View>
-          </View>
-        </ScrollView>
-
-        <View
-          style={[
-            styles.bottomNavWrap,
-            {
-              paddingHorizontal:
-                horizontalPadding,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.bottomNavShell,
-              { maxWidth },
-            ]}
-          >
-            <BottomNav
-              navigation={navigation}
-              active="Settings"
-            />
           </View>
         </View>
       </View>
-    </SafeAreaView>
-  );
-}
 
-function SectionTitle({
-  eyebrow,
-  title,
-}: {
-  eyebrow: string;
-  title: string;
-}) {
-  return (
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionEyebrow}>
-        {eyebrow}
-      </Text>
-      <Text style={styles.sectionTitle}>
-        {title}
-      </Text>
-    </View>
-  );
-}
-
-function SettingRow({
-  icon,
-  iconBackground,
-  title,
-  subtitle,
-  onPress,
-  danger = false,
-  last = false,
-}: {
-  icon: string;
-  iconBackground: string;
-  title: string;
-  subtitle: string;
-  onPress: () => void;
-  danger?: boolean;
-  last?: boolean;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.settingRow,
-        !last && styles.settingRowBorder,
-        pressed && styles.pressed,
-      ]}
-    >
-      <View
-        style={[
-          styles.settingIconCircle,
-          {
-            backgroundColor: iconBackground,
-          },
-        ]}
+      <Modal
+        visible={privacyModalOpen}
+        transparent
+        onRequestClose={() => setPrivacyModalOpen(false)}
       >
-        <Text style={styles.settingIcon}>
-          {icon}
-        </Text>
-      </View>
-
-      <View style={styles.settingCopy}>
-        <Text
-          style={[
-            styles.settingTitle,
-            danger && styles.settingTitleDanger,
-          ]}
-        >
-          {title}
-        </Text>
-        <Text style={styles.settingSubtitle}>
-          {subtitle}
-        </Text>
-      </View>
-
-      <Text style={styles.settingArrow}>
-        ›
-      </Text>
-    </Pressable>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>🛡️ শিশু নিরাপত্তা ও গোপনীয়তা নীতি</Text>
+            <ScrollView style={{ maxHeight: 320 }}>
+              <Text style={styles.modalBody}>
+                • NCTB Kids সম্পূর্ণ বিজ্ঞাপনমুক্ত (Ad-Free) ও শিশুবান্ধব শেখার প্ল্যাটফর্ম।{"\n\n"}
+                • শিক্ষার্থীরা ব্যক্তিগত ইমেইল বা ফোন নম্বর ছাড়াই নিরাপদে শিখতে পারে; শুধু Student ID এবং Recovery Code তৈরি হয়।{"\n\n"}
+                • Parent linking-এর জন্য শিক্ষার্থীর স্পষ্ট সম্মতি ("Allow Parent") প্রয়োজন হয়।{"\n\n"}
+                • শেখার অগ্রগতি ও কুইজের ফলাফল Supabase-এ Row Level Security (RLS) দ্বারা সুরক্ষিত থাকে।
+              </Text>
+            </ScrollView>
+            <Pressable
+              onPress={() => setPrivacyModalOpen(false)}
+              style={styles.primaryBtn}
+            >
+              <Text style={styles.primaryBtnText}>বুঝেছি ✓</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
+    </WebAppShell>
   );
 }
 
-function InfoPill({
-  label,
-  value,
-}: {
-  label: string;
-  value: string;
-}) {
+function InfoTile({ label, value }: { label: string; value: string }) {
   return (
-    <View style={styles.infoPill}>
-      <Text style={styles.infoPillLabel}>
-        {label}
-      </Text>
-      <Text
-        style={styles.infoPillValue}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-      >
-        {value}
-      </Text>
+    <View style={styles.infoTile}>
+      <Text style={styles.infoTileLabel}>{label}</Text>
+      <Text style={styles.infoTileVal}>{value}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
+  layout: {
+    gap: 18,
+  },
+  columns: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 18,
+  },
+  columnsStack: {
+    flexDirection: "column",
+  },
+  col: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
-  },
-
-  page: {
-    flex: 1,
-    backgroundColor: "#F6F3F8",
-  },
-
-  scrollContent: {
-    paddingTop: 7,
-    paddingBottom: 112,
-  },
-
-  shell: {
     width: "100%",
-    alignSelf: "center",
+    gap: 18,
   },
-
-  header: {
-    minHeight: 58,
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 10,
-  },
-
-  backButton: {
-    width: 42,
-    height: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 21,
+  card: {
+    padding: 22,
+    borderRadius: 24,
     backgroundColor: "#FFFFFF",
-  },
-
-  backIcon: {
-    marginTop: -4,
-    fontSize: 32,
-    fontWeight: "500",
-    color: "#28232B",
-  },
-
-  headerCopy: {
-    flex: 1,
-    alignItems: "center",
-    marginHorizontal: 8,
-  },
-
-  headerEyebrow: {
-    fontSize: 8,
-    letterSpacing: 1.4,
-    fontWeight: "900",
-    color: "#978D9B",
-  },
-
-  headerTitle: {
-    marginTop: 2,
-    fontSize: 16,
-    fontWeight: "900",
-    color: "#211D23",
-  },
-
-  headerSpacer: {
-    width: 42,
-  },
-
-  pressed: {
-    transform: [{ scale: 0.97 }],
-    opacity: 0.88,
-  },
-
-  disabled: {
-    opacity: 0.55,
-  },
-
-  hero: {
-    position: "relative",
-    overflow: "hidden",
-    minHeight: 245,
-    padding: 23,
-    borderRadius: 30,
-    backgroundColor: "#CBBBF2",
-  },
-
-  heroOrbOne: {
-    position: "absolute",
-    top: -83,
-    right: -62,
-    width: 225,
-    height: 225,
-    borderRadius: 113,
-    backgroundColor:
-      "rgba(255,255,255,0.24)",
-  },
-
-  heroOrbTwo: {
-    position: "absolute",
-    left: -70,
-    bottom: -95,
-    width: 215,
-    height: 215,
-    borderRadius: 108,
-    backgroundColor:
-      "rgba(255,255,255,0.18)",
-  },
-
-  heroCopy: {
-    zIndex: 2,
-    width: "65%",
-  },
-
-  heroEyebrow: {
-    fontSize: 9,
-    letterSpacing: 1.5,
-    fontWeight: "900",
-    color: "#5E5272",
-  },
-
-  heroTitle: {
-    marginTop: 6,
-    fontSize: 30,
-    lineHeight: 37,
-    fontWeight: "900",
-    color: "#171419",
-  },
-
-  heroTitleSmall: {
-    fontSize: 26,
-    lineHeight: 32,
-  },
-
-  heroTitleTablet: {
-    fontSize: 40,
-    lineHeight: 47,
-  },
-
-  heroText: {
-    marginTop: 8,
-    fontSize: 11,
-    lineHeight: 17,
-    fontWeight: "700",
-    color: "#5D5264",
-  },
-
-  heroIconCircle: {
-    position: "absolute",
-    top: 28,
-    right: 23,
-    width: 108,
-    height: 108,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 6,
-    borderColor:
-      "rgba(255,255,255,0.78)",
-    borderRadius: 54,
-    backgroundColor:
-      "rgba(255,255,255,0.48)",
-  },
-
-  heroIcon: {
-    fontSize: 49,
-  },
-
-  versionBadge: {
-    position: "absolute",
-    left: 23,
-    bottom: 22,
-    minHeight: 39,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    backgroundColor: "#FFFFFF",
-  },
-
-  versionBadgeIcon: {
-    fontSize: 15,
-  },
-
-  versionBadgeText: {
-    fontSize: 9,
-    fontWeight: "900",
-    color: "#514858",
-  },
-
-  sectionHeader: {
-    marginTop: 23,
-    marginBottom: 10,
-  },
-
-  sectionEyebrow: {
-    fontSize: 8,
-    letterSpacing: 1.4,
-    fontWeight: "900",
-    color: "#968D99",
-  },
-
-  sectionTitle: {
-    marginTop: 3,
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#1D191F",
-  },
-
-  profileCard: {
-    padding: 15,
     borderWidth: 1,
-    borderColor: "#E1DCE5",
-    borderRadius: 25,
-    backgroundColor: "#FFFFFF",
+    borderColor: "#E4DDF0",
+    gap: 12,
   },
-
-  profileTop: {
+  cardTop: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 14,
   },
-
-  studentAvatarCircle: {
-    width: 58,
-    height: 58,
+  avatarLg: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: "#F2ECFF",
+    borderWidth: 2,
+    borderColor: "#D8CAFA",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 29,
-    backgroundColor: "#EEE6FF",
   },
-
-  studentAvatar: {
-    fontSize: 30,
+  avatarLgText: {
+    fontSize: 34,
   },
-
-  profileCopy: {
+  cardTopCopy: {
     flex: 1,
-    minWidth: 0,
-    marginLeft: 11,
   },
-
-  profileName: {
-    fontSize: 15,
+  eyebrow: {
+    fontSize: 11,
     fontWeight: "900",
-    color: "#302A32",
+    letterSpacing: 1.2,
+    color: "#6D4EC9",
   },
-
-  profileClass: {
-    marginTop: 3,
-    fontSize: 9,
-    fontWeight: "700",
-    color: "#817884",
-  },
-
-  linkBadge: {
-    paddingHorizontal: 9,
-    paddingVertical: 6,
-    borderRadius: 14,
-  },
-
-  linkBadgeActive: {
-    backgroundColor: "#E1F3E4",
-  },
-
-  linkBadgeInactive: {
-    backgroundColor: "#F2EEF5",
-  },
-
-  linkBadgeText: {
-    fontSize: 8,
-    fontWeight: "900",
-  },
-
-  linkBadgeTextActive: {
-    color: "#438455",
-  },
-
-  linkBadgeTextInactive: {
-    color: "#7D7480",
-  },
-
-  studentIdCard: {
-    minHeight: 63,
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 13,
-    padding: 9,
-    borderRadius: 19,
-    backgroundColor: "#F7F4F9",
-  },
-
-  studentIdIconCircle: {
-    width: 42,
-    height: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 21,
-    backgroundColor: "#FFFFFF",
-  },
-
-  studentIdIcon: {
+  cardTitle: {
     fontSize: 19,
-  },
-
-  studentIdCopy: {
-    flex: 1,
-    minWidth: 0,
-    marginLeft: 9,
-  },
-
-  studentIdLabel: {
-    fontSize: 7,
-    letterSpacing: 1,
     fontWeight: "900",
-    color: "#958B98",
+    color: "#1F192B",
   },
-
-  studentIdValue: {
-    marginTop: 2,
+  cardMeta: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#665E75",
+  },
+  fieldLabel: {
+    marginTop: 4,
     fontSize: 12,
-    fontWeight: "900",
-    color: "#514858",
+    fontWeight: "800",
+    color: "#574F66",
   },
-
-  shareButton: {
-    width: 39,
-    height: 39,
+  input: {
+    minHeight: 48,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: "#DCD4EA",
+    backgroundColor: "#FAF9FD",
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#1F192B",
+  },
+  chipRow: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  choiceChip: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 20,
-    backgroundColor: "#1A171C",
+    gap: 6,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: "#E3DCF0",
+    backgroundColor: "#FAF9FD",
   },
-
-  shareIcon: {
-    fontSize: 17,
+  choiceChipActive: {
+    borderColor: "#6D4EC9",
+    backgroundColor: "#F1EBFF",
+  },
+  choiceEmoji: {
+    fontSize: 18,
+  },
+  choiceText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#4F4663",
+  },
+  choiceTextActive: {
+    color: "#5D3EB3",
+    fontWeight: "900",
+  },
+  primaryBtn: {
+    marginTop: 4,
+    minHeight: 48,
+    borderRadius: 16,
+    backgroundColor: "#6D4EC9",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 18,
+  },
+  primaryBtnText: {
+    fontSize: 14,
     fontWeight: "900",
     color: "#FFFFFF",
   },
-
-  refreshButton: {
-    minHeight: 49,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 10,
-    borderWidth: 2,
-    borderColor: "#D9D2DE",
-    borderRadius: 25,
-    backgroundColor: "#FFFFFF",
-  },
-
-  refreshIcon: {
-    fontSize: 17,
-    fontWeight: "900",
-    color: "#7553BA",
-  },
-
-  refreshText: {
-    fontSize: 10,
-    fontWeight: "900",
-    color: "#5B535E",
-  },
-
-  menuCard: {
-    overflow: "hidden",
+  credBox: {
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: "#FAF9FD",
     borderWidth: 1,
-    borderColor: "#E1DCE5",
-    borderRadius: 24,
-    backgroundColor: "#FFFFFF",
+    borderColor: "#EAE4F3",
+    gap: 12,
   },
-
-  settingRow: {
-    minHeight: 72,
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 11,
+  credRow: {
+    gap: 3,
   },
-
-  settingRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: "#E9E4EB",
-  },
-
-  settingIconCircle: {
-    width: 45,
-    height: 45,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 23,
-  },
-
-  settingIcon: {
-    fontSize: 21,
-  },
-
-  settingCopy: {
-    flex: 1,
-    minWidth: 0,
-    marginLeft: 10,
-  },
-
-  settingTitle: {
+  credLabel: {
     fontSize: 11,
     fontWeight: "900",
-    color: "#3A343D",
+    letterSpacing: 1,
+    color: "#7C748C",
   },
-
-  settingTitleDanger: {
-    color: "#A94E4E",
+  credVal: {
+    fontSize: 16,
+    fontWeight: "900",
+    color: "#3A2866",
   },
-
-  settingSubtitle: {
-    marginTop: 3,
-    fontSize: 8,
-    lineHeight: 12,
-    fontWeight: "700",
-    color: "#8B828E",
-  },
-
-  settingArrow: {
-    marginTop: -3,
-    fontSize: 25,
-    color: "#8C838F",
-  },
-
-  aboutCard: {
+  recoveryRow: {
+    flexDirection: "row",
     alignItems: "center",
-    padding: 18,
-    borderWidth: 1,
-    borderColor: "#E1DCE5",
-    borderRadius: 25,
-    backgroundColor: "#FFFFFF",
+    justifyContent: "space-between",
   },
-
-  appLogoCircle: {
-    width: 70,
-    height: 70,
+  smallBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: "#EDE5FF",
+  },
+  smallBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#5D3EB3",
+  },
+  btnPair: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  secondaryBtn: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 14,
+    backgroundColor: "#F4F0FC",
+    borderWidth: 1,
+    borderColor: "#DFD5F2",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 35,
-    backgroundColor: "#EEE6FF",
+    paddingHorizontal: 12,
   },
-
-  appLogo: {
-    fontSize: 34,
-  },
-
-  appName: {
-    marginTop: 9,
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#29242B",
-  },
-
-  appDescription: {
-    maxWidth: 390,
-    marginTop: 5,
-    fontSize: 9,
-    lineHeight: 14,
-    fontWeight: "700",
-    color: "#7C737F",
-    textAlign: "center",
-  },
-
-  infoGrid: {
-    width: "100%",
-    flexDirection: "row",
-    gap: 7,
-    marginTop: 15,
-  },
-
-  infoPill: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: "center",
-    paddingHorizontal: 6,
-    paddingVertical: 11,
-    borderRadius: 17,
-    backgroundColor: "#F7F4F9",
-  },
-
-  infoPillLabel: {
-    fontSize: 7,
+  secondaryBtnText: {
+    fontSize: 13,
     fontWeight: "800",
-    color: "#958C98",
+    color: "#5D3EB3",
   },
-
-  infoPillValue: {
-    maxWidth: "100%",
-    marginTop: 3,
-    fontSize: 10,
+  sessionBox: {
+    padding: 14,
+    borderRadius: 16,
+    backgroundColor: "#FAF9FD",
+    borderWidth: 1,
+    borderColor: "#EAE4F3",
+    gap: 10,
+  },
+  sessionInfo: {
+    gap: 3,
+  },
+  sessionTitle: {
+    fontSize: 15,
     fontWeight: "900",
-    color: "#514A54",
+    color: "#1F192B",
   },
-
-  safetyNote: {
-    width: "100%",
+  sessionSub: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#665E75",
+    lineHeight: 18,
+  },
+  sessionBtns: {
     flexDirection: "row",
-    alignItems: "flex-start",
-    marginTop: 12,
-    padding: 11,
-    borderRadius: 17,
-    backgroundColor: "#E7F4E5",
+    flexWrap: "wrap",
+    gap: 8,
   },
-
-  safetyNoteIcon: {
-    fontSize: 17,
+  portalBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: "#1E1928",
   },
-
-  safetyNoteText: {
+  portalBtnText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  logoutBtn: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 14,
+    paddingVertical: 9,
+    borderRadius: 12,
+    backgroundColor: "#FEE2E2",
+    borderWidth: 1,
+    borderColor: "#FCA5A5",
+  },
+  logoutBtnText: {
+    fontSize: 12,
+    fontWeight: "900",
+    color: "#B91C1C",
+  },
+  pillGrid: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  infoTile: {
     flex: 1,
-    marginLeft: 8,
-    fontSize: 8,
-    lineHeight: 13,
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: "#FAF9FD",
+    borderWidth: 1,
+    borderColor: "#EAE4F3",
+    gap: 2,
+  },
+  infoTileLabel: {
+    fontSize: 11,
     fontWeight: "700",
-    color: "#52734F",
+    color: "#7C748C",
   },
-
-  bottomNavWrap: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 7,
+  infoTileVal: {
+    fontSize: 13,
+    fontWeight: "900",
+    color: "#1F192B",
   },
-
-  bottomNavShell: {
+  syncNote: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#665E75",
+  },
+  menuList: {
+    gap: 8,
+  },
+  menuRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 13,
+    borderRadius: 14,
+    backgroundColor: "#FAF9FD",
+    borderWidth: 1,
+    borderColor: "#EAE4F3",
+  },
+  menuText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: "#221C30",
+  },
+  menuArrow: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#8C849C",
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(20, 16, 30, 0.56)",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 20,
+  },
+  modalCard: {
     width: "100%",
-    alignSelf: "center",
+    maxWidth: 480,
+    padding: 24,
+    borderRadius: 24,
+    backgroundColor: "#FFFFFF",
+    gap: 14,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "900",
+    color: "#1F192B",
+  },
+  modalBody: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#4F4663",
+    lineHeight: 22,
+  },
+  pressed: {
+    transform: [{ scale: 0.98 }],
+    opacity: 0.9,
+  },
+  disabled: {
+    opacity: 0.6,
   },
 });

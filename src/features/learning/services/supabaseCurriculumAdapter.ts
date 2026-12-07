@@ -24,10 +24,20 @@ export function adaptSupabaseChapter(
     (a, b) => a.order_index - b.order_index,
   );
 
-  const activities = orderedActivities.flatMap(
-    (activity) =>
-      adaptActivity(chapter, activity),
-  );
+  let usedUnlinkedQuestions = false;
+
+  const activities = orderedActivities.flatMap((activity) => {
+    const result = adaptActivity(chapter, activity, usedUnlinkedQuestions);
+    if (activity.activity_type === "multiple_choice") {
+      const hasExplicitLinked = chapter.quiz_questions.some(
+        (q) => q.activity_id === activity.id,
+      );
+      if (!hasExplicitLinked && result.length > 0) {
+        usedUnlinkedQuestions = true;
+      }
+    }
+    return result;
+  });
 
   return {
     id: chapter.id,
@@ -44,6 +54,7 @@ export function adaptSupabaseChapter(
 function adaptActivity(
   chapter: SupabaseCurriculumChapter,
   activity: SupabaseLessonActivity,
+  usedUnlinkedQuestions: boolean,
 ): Activity[] {
   const title =
     activity.title_bn ??
@@ -57,7 +68,7 @@ function adaptActivity(
 
   switch (activity.activity_type) {
     case "story_snippet": {
-      return activity.payload.slides.flatMap(
+      return (activity.payload.slides ?? []).flatMap(
         (slide, index): Activity[] => {
           const text = (
             slide.text_bn ||
@@ -105,7 +116,7 @@ function adaptActivity(
       ];
 
     case "audio_lesson":
-      return activity.payload.items.flatMap(
+      return (activity.payload.items ?? []).flatMap(
         (item, index): Activity[] => {
           const text = item.text_bn.trim();
 
@@ -140,7 +151,7 @@ function adaptActivity(
         : [];
 
     case "flashcard": {
-      const cards = activity.payload.cards
+      const cards = (activity.payload.cards ?? [])
         .map((card) => ({
           emoji: card.emoji ?? "🖼️",
           word: card.word_bn,
@@ -164,10 +175,11 @@ function adaptActivity(
     }
 
     case "matching": {
-      const pairs = activity.payload.pairs
+      const pairs = (activity.payload.pairs ?? [])
         .map((pair) => ({
           emoji: pair.emoji ?? "🖼️",
           word: pair.word_bn,
+          imageUrl: pair.image_url,
         }))
         .filter(
           (pair) => pair.word.trim().length > 0,
@@ -191,10 +203,11 @@ function adaptActivity(
       return adaptQuizQuestions(
         chapter.quiz_questions,
         activity.id,
+        usedUnlinkedQuestions,
       );
 
     case "tap": {
-      const items = activity.payload.items
+      const items = (activity.payload.items ?? [])
         .map((item, index) => ({
           id:
             item.id ||
@@ -227,7 +240,7 @@ function adaptActivity(
     }
 
     case "snippet": {
-      const lines = activity.payload.lines.filter(
+      const lines = (activity.payload.lines ?? []).filter(
         (line) => line.trim().length > 0,
       );
 
@@ -272,8 +285,8 @@ function adaptActivity(
           id: activity.id,
           type: "word_build",
           prompt: instruction || title,
-          letters: activity.payload.letters,
-          answer: activity.payload.answer,
+          letters: activity.payload.letters ?? [],
+          answer: activity.payload.answer ?? "",
         },
       ];
 
@@ -284,14 +297,14 @@ function adaptActivity(
           type: "picture_choice",
           question:
             activity.payload.question,
-          options:
-            activity.payload.options.map(
-              (item) => ({
-                emoji:
-                  item.emoji ?? "🖼️",
-                label: item.label_bn,
-              }),
-            ),
+          options: (activity.payload.options ?? []).map(
+            (item) => ({
+              emoji:
+                item.emoji ?? "🖼️",
+              label: item.label_bn,
+              imageUrl: item.image_url,
+            }),
+          ),
           answer: activity.payload.answer,
         },
       ];
@@ -305,14 +318,60 @@ function adaptActivity(
             activity.payload.prompt ||
             instruction ||
             title,
-          items: activity.payload.items.map(
+          items: (activity.payload.items ?? []).map(
             (item) => ({
-              emoji: item.emoji ?? "🖼️",
+              emoji: item.emoji?.trim() || (item.label_bn ? "" : "🖼️"),
+              label: item.label_bn?.trim() || undefined,
               target: item.target,
             }),
           ),
         },
       ];
+
+    case "puzzle": {
+      const p = activity.payload ?? {};
+      const options = (p.options ?? [])
+        .map((item) => String(item).trim())
+        .filter(Boolean);
+      const words = (p.words ?? [])
+        .map((item) => String(item).trim())
+        .filter(Boolean);
+      const correctOrder = (p.correct_order ?? [])
+        .map((item) => String(item).trim())
+        .filter(Boolean);
+      const acceptedAnswers = (p.accepted_answers ?? [])
+        .map((item) => String(item).trim())
+        .filter(Boolean);
+
+      return [
+        {
+          id: activity.id,
+          type: "puzzle",
+          title,
+          mode: p.mode ?? "equation",
+          prompt: p.prompt?.trim() || instruction || title,
+          expression: p.expression?.trim() || undefined,
+          pattern: p.pattern?.trim() || undefined,
+          sequenceText: p.sequence_text?.trim() || undefined,
+          options,
+          words,
+          correctOrder,
+          correctAnswer: String(p.correct_answer ?? "").trim(),
+          acceptedAnswers,
+          hint: p.hint?.trim() || undefined,
+          voiceText: p.voice_text?.trim() || undefined,
+          quantity: typeof p.quantity === "number" ? p.quantity : undefined,
+          countItem: p.count_item
+            ? {
+                emoji: p.count_item.emoji || undefined,
+                label: p.count_item.label || undefined,
+                imageUrl: p.count_item.image_url || undefined,
+              }
+            : undefined,
+          unit: p.unit?.trim() || undefined,
+        },
+      ];
+    }
 
     default:
       return [];
@@ -322,6 +381,7 @@ function adaptActivity(
 function adaptQuizQuestions(
   questions: SupabaseQuizQuestion[],
   activityId: string,
+  usedUnlinkedQuestions: boolean,
 ): Activity[] {
   const linkedQuestions = questions.filter(
     (question) =>
@@ -331,10 +391,12 @@ function adaptQuizQuestions(
   const compatibleQuestions =
     linkedQuestions.length > 0
       ? linkedQuestions
-      : questions.filter(
-          (question) =>
-            question.activity_id === null,
-        );
+      : usedUnlinkedQuestions
+        ? []
+        : questions.filter(
+            (question) =>
+              question.activity_id === null,
+          );
 
   return [...compatibleQuestions]
     .sort(

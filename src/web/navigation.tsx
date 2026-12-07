@@ -3,7 +3,6 @@ import React, {
   type ComponentType,
   type ReactElement,
   type ReactNode,
-  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -39,13 +38,23 @@ type ScreenDefinition = {
   options?: any;
 };
 
-function Screen(_props: ScreenDefinition) { return null; }
+function Screen(_props: ScreenDefinition) {
+  return null;
+}
 
-function Navigator({ children, initialRouteName, screenOptions: _screenOptions }: any) {
+function Navigator({
+  children,
+  initialRouteName,
+  screenOptions: _screenOptions,
+}: any) {
   const parentNavigation = useContext(ParentNavigationContext);
-  const definitions = useMemo(() => React.Children.toArray(children)
-    .filter(React.isValidElement)
-    .map((child) => (child as ReactElement<ScreenDefinition>).props), [children]);
+  const definitions = useMemo(
+    () =>
+      React.Children.toArray(children)
+        .filter(React.isValidElement)
+        .map((child) => (child as ReactElement<ScreenDefinition>).props),
+    [children],
+  );
   const initial = initialRouteName ?? definitions[0]?.name;
   const [stack, setStack] = useState<RouteEntry[]>([{ name: initial }]);
   const current = stack[stack.length - 1];
@@ -56,36 +65,72 @@ function Navigator({ children, initialRouteName, screenOptions: _screenOptions }
     }
   }, [definitions, current?.name, initial]);
 
-  const navigation = useMemo<Navigation>(() => ({
-    navigate(name, params) {
-      setStack((routes) => [...routes, { name, params }]);
-      window.history.pushState({ screen: name }, '', `#/${name.toLowerCase()}`);
-    },
-    replace(name, params) {
-      setStack((routes) => [...routes.slice(0, -1), { name, params }]);
-      window.history.replaceState({ screen: name }, '', `#/${name.toLowerCase()}`);
-    },
-    goBack() {
-      setStack((routes) => {
-        if (routes.length > 1) return routes.slice(0, -1);
-        parentNavigation?.goBack();
-        return routes;
-      });
-    },
-    canGoBack() { return stack.length > 1 || Boolean(parentNavigation?.canGoBack()); },
-    reset(state) {
-      const routes = state.routes?.length ? state.routes : [{ name: initial }];
-      setStack(routes);
-      const active = routes[state.index ?? routes.length - 1];
-      window.history.replaceState({ screen: active.name }, '', `#/${active.name.toLowerCase()}`);
-    },
-    setParams(params) {
-      setStack((routes) => [...routes.slice(0, -1), { ...routes[routes.length - 1], params: { ...routes[routes.length - 1].params, ...params } }]);
-    },
-    popToTop() { setStack((routes) => routes.slice(0, 1)); },
-  }), [initial, parentNavigation, stack.length]);
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [current?.name, stack.length]);
 
-  const definition = definitions.find((item) => item.name === current?.name) ?? definitions[0];
+  useEffect(() => {
+    const onPopState = () => {
+      setStack((routes) => (routes.length > 1 ? routes.slice(0, -1) : routes));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigation = useMemo<Navigation>(
+    () => ({
+      navigate(name, params) {
+        setStack((routes) => {
+          const top = routes[routes.length - 1];
+          if (top?.name === name && JSON.stringify(top?.params) === JSON.stringify(params)) {
+            return routes;
+          }
+          window.history.pushState({ screen: name }, '', `#/${name.toLowerCase()}`);
+          return [...routes, { name, params }];
+        });
+      },
+      replace(name, params) {
+        setStack((routes) => [...routes.slice(0, -1), { name, params }]);
+        window.history.replaceState({ screen: name }, '', `#/${name.toLowerCase()}`);
+      },
+      goBack() {
+        setStack((routes) => {
+          if (routes.length > 1) return routes.slice(0, -1);
+          parentNavigation?.goBack();
+          return routes;
+        });
+      },
+      canGoBack() {
+        return stack.length > 1 || Boolean(parentNavigation?.canGoBack());
+      },
+      reset(state) {
+        const routes = state.routes?.length ? state.routes : [{ name: initial }];
+        setStack(routes);
+        const active = routes[state.index ?? routes.length - 1];
+        window.history.replaceState(
+          { screen: active.name },
+          '',
+          `#/${active.name.toLowerCase()}`,
+        );
+      },
+      setParams(params) {
+        setStack((routes) => [
+          ...routes.slice(0, -1),
+          {
+            ...routes[routes.length - 1],
+            params: { ...routes[routes.length - 1].params, ...params },
+          },
+        ]);
+      },
+      popToTop() {
+        setStack((routes) => routes.slice(0, 1));
+      },
+    }),
+    [initial, parentNavigation, stack.length],
+  );
+
+  const definition =
+    definitions.find((item) => item.name === current?.name) ?? definitions[0];
   if (!definition) return null;
   const Component = definition.component;
   const route = {

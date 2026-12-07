@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  AlertHost,
   Animated,
   Image,
   StyleSheet,
@@ -94,7 +95,7 @@ function AppContent() {
           ]}
         >
           <Image
-            source={'/splash-icon.png'}
+            source="/splash-icon.png"
             style={styles.logo}
             resizeMode="contain"
           />
@@ -136,6 +137,7 @@ export default function App() {
   return (
     <AuthProvider>
       <AppContent />
+      <AlertHost />
     </AuthProvider>
   );
 }
@@ -148,27 +150,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     backgroundColor: "#FFFDF7",
   },
-
   starRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
     marginBottom: 10,
   },
-
   star: {
     fontSize: 24,
     color: "#FFBF1A",
   },
-
   smallStar: {
     fontSize: 16,
     color: "#F65B9A",
   },
-
   logoCard: {
-    width: 260,
-    height: 260,
+    width: 240,
+    height: 240,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 48,
@@ -182,12 +180,10 @@ const styles = StyleSheet.create({
     shadowRadius: 22,
     elevation: 8,
   },
-
   logo: {
-    width: 238,
-    height: 238,
+    width: 210,
+    height: 210,
   },
-
   title: {
     marginTop: 24,
     fontSize: 34,
@@ -195,7 +191,6 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
     color: "#2F2268",
   },
-
   subtitle: {
     marginTop: 7,
     fontSize: 17,
@@ -204,7 +199,6 @@ const styles = StyleSheet.create({
     color: "#EC4F8B",
     textAlign: "center",
   },
-
   loadingRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -215,33 +209,27 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     backgroundColor: "#F3FAEE",
   },
-
   loadingText: {
     fontSize: 14,
     fontWeight: "800",
     color: "#507046",
   },
-
   dotRow: {
     flexDirection: "row",
     gap: 8,
     marginTop: 20,
   },
-
   dot: {
     width: 9,
     height: 9,
     borderRadius: 5,
   },
-
   blueDot: {
     backgroundColor: "#2398DD",
   },
-
   yellowDot: {
     backgroundColor: "#FFBE1B",
   },
-
   pinkDot: {
     backgroundColor: "#F45191",
   },

@@ -894,9 +894,10 @@ const styles = StyleSheet.create({
     gap: 9,
   },
   classCard: {
+    position: "relative",
     flex: 1,
     minWidth: 0,
-    minHeight: 142,
+    minHeight: 148,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 2,
@@ -955,7 +956,7 @@ const styles = StyleSheet.create({
   },
   selectionNoteText: {
     marginLeft: 6,
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: "900",
     color: "#675D6C",
   },
@@ -1012,10 +1013,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#E6E0E8",
   },
   dividerText: {
-    fontSize: 8,
+    fontSize: 11,
     letterSpacing: 1.5,
     fontWeight: "900",
-    color: "#A299A5",
+    color: "#7E7485",
   },
   recoveryButton: {
     minHeight: 60,
@@ -1043,15 +1044,15 @@ const styles = StyleSheet.create({
     marginLeft: 11,
   },
   recoveryTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "900",
     color: "#403842",
   },
   recoveryHint: {
     marginTop: 3,
-    fontSize: 9,
+    fontSize: 12,
     fontWeight: "700",
-    color: "#8A808D",
+    color: "#766C7A",
   },
   recoveryArrow: {
     marginRight: 8,
@@ -1074,7 +1075,7 @@ const styles = StyleSheet.create({
   backupRecoveryText: {
     flex: 1,
     marginLeft: 8,
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: "900",
     color: "#655633",
     textAlign: "center",

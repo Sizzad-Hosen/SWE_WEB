@@ -5,7 +5,7 @@ import React, {
 } from "react";
 import {
   Animated,
-  Pressable,
+  Image, Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -18,6 +18,7 @@ import MimiCharacter from "./MimiCharacter";
 type PictureOption = {
   emoji: string;
   label: string;
+  imageUrl?: string;
 };
 
 type Props = {
@@ -458,7 +459,7 @@ export default function PictureChoiceActivity({
                         styles.optionEmojiTablet,
                     ]}
                   >
-                    {option.emoji || "⭐"}
+                    {option.imageUrl ? <Image source={{ uri: option.imageUrl }} style={{ width: 64, height: 64, borderRadius: 14 }} resizeMode="contain" /> : option.emoji || "⭐"}
                   </Text>
                 </View>
 

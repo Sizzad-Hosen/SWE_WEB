@@ -452,6 +452,30 @@ export default function ParentDashboardScreen({
 
                 <Pressable
                   accessibilityRole="button"
+                  accessibilityLabel="Parent Logout"
+                  disabled={loggingOut}
+                  onPress={confirmLogout}
+                  style={({ pressed }) => [
+                    {
+                      height: 41,
+                      paddingHorizontal: 14,
+                      borderRadius: 21,
+                      backgroundColor: "#FEE2E2",
+                      borderWidth: 1,
+                      borderColor: "#FCA5A5",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: "900", color: "#B91C1C" }}>
+                    {loggingOut ? "…" : "↪ Logout"}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  accessibilityRole="button"
                   accessibilityLabel="Student app-এ ফিরে যাই"
                   onPress={() =>
                     navigation.navigate(
@@ -459,12 +483,19 @@ export default function ParentDashboardScreen({
                     )
                   }
                   style={({ pressed }) => [
-                    styles.closeButton,
+                    {
+                      height: 41,
+                      paddingHorizontal: 14,
+                      borderRadius: 21,
+                      backgroundColor: "#1A171C",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    },
                     pressed && styles.pressed,
                   ]}
                 >
-                  <Text style={styles.closeIcon}>
-                    ×
+                  <Text style={{ fontSize: 12, fontWeight: "800", color: "#FFFFFF" }}>
+                    ← Student App
                   </Text>
                 </Pressable>
               </View>
@@ -1295,10 +1326,10 @@ const styles = StyleSheet.create({
   },
 
   headerEyebrow: {
-    fontSize: 9,
+    fontSize: 11,
     letterSpacing: 1.6,
     fontWeight: "900",
-    color: "#978D9B",
+    color: "#7E7485",
   },
 
   headerTitle: {
@@ -1314,9 +1345,9 @@ const styles = StyleSheet.create({
 
   parentName: {
     marginTop: 3,
-    fontSize: 10,
+    fontSize: 13,
     fontWeight: "700",
-    color: "#786F7B",
+    color: "#6B6270",
   },
 
   headerActions: {

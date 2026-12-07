@@ -21,7 +21,8 @@ export type SupabaseActivityType =
   | 'letter'
   | 'word_build'
   | 'picture_choice'
-  | 'drag_game';
+  | 'drag_game'
+  | 'puzzle';
 
 
 export type LessonActivityType = SupabaseActivityType;
@@ -352,6 +353,65 @@ BasePayload & {
 };
 
 
+export type PuzzleMode =
+  | 'missing_letter'
+  | 'equation'
+  | 'missing_number'
+  | 'number_sequence'
+  | 'counting'
+  | 'ordering'
+  | 'word_order'
+  | 'numeric_answer';
+
+
+export type PuzzlePayload =
+BasePayload & {
+
+  mode?:PuzzleMode;
+
+  prompt?:string;
+
+  expression?:string;
+
+  pattern?:string;
+
+  sequence_text?:string;
+
+  statement?:string;
+
+  options?:string[];
+
+  words?:string[];
+
+  correct_order?:string[];
+
+  correct_answer?:string;
+
+  accepted_answers?:string[];
+
+  hint?:string;
+
+  voice_text?:string;
+
+  quantity?:number;
+
+  unit?:string;
+
+  ordering_direction?:string;
+
+  count_item?:{
+
+    emoji?:string;
+
+    label?:string;
+
+    image_url?:string;
+
+  };
+
+};
+
+
 
 
 // =====================================
@@ -413,6 +473,10 @@ export type ActivityPayloadMap = {
 
   drag_game:
   DragGamePayload;
+
+
+  puzzle:
+  PuzzlePayload;
 
 
 };

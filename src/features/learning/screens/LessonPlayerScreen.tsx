@@ -40,6 +40,8 @@ import { VideoActivity } from "../components/VideoActivity";
 import MimiIntroActivity from "../components/MimiIntroActivity";
 import AnimatedStoryActivity from "../components/AnimatedStoryActivity";
 import QuizBattleActivity from "../components/QuizBattleActivity";
+import PuzzleActivity from "../components/PuzzleActivity";
+import { TextbookActivity } from "../components/TextbookActivity";
 
 async function speakBangla(text: string) {
   await Speech.stop();
@@ -65,6 +67,8 @@ function needsCompletion(activity: Activity) {
     "matching",
     "picture_choice",
     "drag_game",
+    "puzzle",
+    "audio_story",
     "choice",
     "quiz",
   ].includes(activity.type);
@@ -77,7 +81,8 @@ function calculateQuizScore(
   const quizzes = activities.filter(
     (activity) =>
       activity.type === "quiz" ||
-      activity.type === "choice",
+      activity.type === "choice" ||
+      activity.type === "puzzle",
   );
 
   if (!quizzes.length) {
@@ -190,6 +195,12 @@ function getActivityMeta(activity: Activity) {
         icon: "🎯",
         label: "খেলা",
         instruction: activity.prompt,
+      };
+    case "puzzle":
+      return {
+        icon: "🧩",
+        label: "ধাঁধা সমাধান",
+        instruction: activity.prompt || activity.title,
       };
 
     case "choice":
@@ -375,25 +386,23 @@ export default function LessonPlayerScreen({
           student.id,
           chapter.id,
         );
-      
+        void useStudentStore.getState().loadStudent();
       } catch (syncError) {
-  const message =
-    syncError instanceof Error
-      ? syncError.message
-      : String(syncError);
+        const message =
+          syncError instanceof Error
+            ? syncError.message
+            : String(syncError);
 
-  console.error(
-    "Cloud progress save failed:",
-    message,
-  );
+        console.error(
+          "Cloud progress save failed:",
+          message,
+        );
 
-  Alert.alert(
-    "Cloud progress save হয়নি",
-    message,
-  );
-
-  return;
-}
+        Alert.alert(
+          "Cloud progress sync সতর্কতা",
+          `Local progress সংরক্ষিত হয়েছে, তবে cloud sync-এ সমস্যা হয়েছে: ${message}`,
+        );
+      }
       
     }
 
@@ -602,6 +611,27 @@ export default function LessonPlayerScreen({
                 </Text>
               </View>
             </View>
+
+            {chapter.nextChapterId ? (
+              <Pressable
+                onPress={() =>
+                  navigation.replace("Lesson", {
+                    chapterId: chapter.nextChapterId!,
+                  })
+                }
+                style={({ pressed }) => [
+                  styles.rewardButton,
+                  { backgroundColor: "#54B948", marginBottom: 10 },
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={styles.rewardButtonIcon}>🚀</Text>
+                <Text style={styles.rewardButtonText}>
+                  পরের পাঠ শুরু করি
+                </Text>
+                <Text style={styles.rewardButtonArrow}>→</Text>
+              </Pressable>
+            ) : null}
 
             <Pressable
               onPress={() => navigation.goBack()}
@@ -924,6 +954,7 @@ function ActivityRenderer({
               audio: activity.audio,
             },
           }}
+          onComplete={onComplete}
         />
       );
 
@@ -1064,30 +1095,41 @@ function ActivityRenderer({
           onComplete={onComplete}
         />
       );
-     case "choice":
-  return (
-    <QuizBattleActivity
-      prompt={activity.prompt}
-      options={activity.options}
-      answer={activity.answer}
-      hint={activity.hint}
-      attempts={attempts}
-      onAttempt={onAttempt}
-    />
-  );
-  case "quiz":
-  return (
-    <QuizBattleActivity
-      prompt={activity.question}
-      options={activity.options}
-      answer={activity.answer}
-      hint={activity.hint}
-      attempts={attempts}
-      onAttempt={onAttempt}
-    />
-  );
 
+    case "puzzle":
+      return (
+        <PuzzleActivity
+          activity={activity}
+          attempts={attempts}
+          completed={completed}
+          onAttempt={onAttempt}
+          onComplete={onComplete}
+        />
+      );
 
+    case "choice":
+      return (
+        <QuizBattleActivity
+          prompt={activity.prompt}
+          options={activity.options}
+          answer={activity.answer}
+          hint={activity.hint}
+          attempts={attempts}
+          onAttempt={onAttempt}
+        />
+      );
+
+    case "quiz":
+      return (
+        <QuizBattleActivity
+          prompt={activity.question}
+          options={activity.options}
+          answer={activity.answer}
+          hint={activity.hint}
+          attempts={attempts}
+          onAttempt={onAttempt}
+        />
+      );
 
     default:
       return (

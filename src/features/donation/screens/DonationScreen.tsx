@@ -1,123 +1,111 @@
-import React, { useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
+  ActivityIndicator,
   Alert,
   Image,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from "../../../web/dom";
-import { SafeAreaView } from "../../../web/safe-area";
-
-import { BottomNav } from "../../../components/BottomNav";
 import type { ScreenProps } from "../../../navigation/routes";
-
-type PaymentMethod = "bKash" | "Nagad" | "Rocket";
+import { WebAppShell } from "../../../components/WebAppShell";
+import { useAuth } from "../../../contexts/AuthContext";
+import {
+  donationService,
+  type DonationMethod,
+  type DonationRecord,
+} from "../services/donationService";
 
 const QUICK_AMOUNTS = ["100", "500", "1000"] as const;
 
 const PAYMENT_METHODS: Array<{
-  id: PaymentMethod;
+  id: DonationMethod;
   icon: string;
   subtitle: string;
 }> = [
-  {
-    id: "bKash",
-    icon: "💗",
-    subtitle: "Mobile payment",
-  },
-  {
-    id: "Nagad",
-    icon: "🟠",
-    subtitle: "Mobile payment",
-  },
-  {
-    id: "Rocket",
-    icon: "🟣",
-    subtitle: "Mobile payment",
-  },
+  { id: "bKash", icon: "💗", subtitle: "Mobile Banking" },
+  { id: "Nagad", icon: "🟠", subtitle: "Mobile Banking" },
+  { id: "Rocket", icon: "🟣", subtitle: "Mobile Banking" },
 ];
 
 function createChallenge() {
-  const second =
-    Math.floor(Math.random() * 25) + 15;
-  const answer =
-    Math.floor(Math.random() * 24) + 12;
+  const second = Math.floor(Math.random() * 25) + 15;
+  const answer = Math.floor(Math.random() * 24) + 12;
+  return { first: second + answer, second, answer };
+}
 
-  return {
-    first: second + answer,
-    second,
-    answer,
-  };
+function formatDate(iso: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("bn-BD", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
 }
 
 export default function DonationScreen({
   navigation,
 }: ScreenProps<"Donation">) {
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const isWide = width >= 760;
 
-  const isSmallPhone = width < 360;
-  const isShortScreen = height < 740;
-  const isTablet = width >= 700;
+  const { user, isAuthenticated } = useAuth();
 
-  const maxWidth = isTablet ? 760 : 560;
-  const horizontalPadding = isSmallPhone
-    ? 12
-    : isTablet
-      ? 28
-      : 16;
+  const challenge = useMemo(() => createChallenge(), []);
+  const [gateAnswer, setGateAnswer] = useState("");
+  const [unlocked, setUnlocked] = useState(false);
 
-  const challenge = useMemo(
-    () => createChallenge(),
-    [],
-  );
+  const [amount, setAmount] = useState("500");
+  const [method, setMethod] = useState<DonationMethod>("bKash");
+  const [submitting, setSubmitting] = useState(false);
 
-  const [gateAnswer, setGateAnswer] =
-    useState("");
-  const [unlocked, setUnlocked] =
-    useState(false);
-  const [amount, setAmount] =
-    useState("500");
-  const [method, setMethod] =
-    useState<PaymentMethod>("bKash");
-  const [submitting, setSubmitting] =
-    useState(false);
+  const [history, setHistory] = useState<DonationRecord[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+
+  const loadHistory = useCallback(async () => {
+    if (!isAuthenticated) {
+      setHistory([]);
+      return;
+    }
+    setLoadingHistory(true);
+    try {
+      const rows = await donationService.listMyDonations();
+      setHistory(rows);
+    } catch (err) {
+      console.warn("Could not load donation history:", err);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [isAuthenticated]);
+
+  useEffect(() => {
+    if (unlocked && isAuthenticated) {
+      void loadHistory();
+    }
+  }, [unlocked, isAuthenticated, loadHistory]);
 
   const numericAmount = Number(amount);
   const validAmount =
-    Number.isFinite(numericAmount) &&
-    numericAmount >= 10 &&
-    numericAmount <= 100000;
+    Number.isFinite(numericAmount) && numericAmount >= 10 && numericAmount <= 100000;
 
   const unlock = () => {
     if (!gateAnswer.trim()) {
-      Alert.alert(
-        "উত্তর প্রয়োজন",
-        "Adult verification প্রশ্নটির উত্তর লিখুন।",
-      );
+      Alert.alert("উত্তর প্রয়োজন", "Adult verification প্রশ্নটির উত্তর লিখুন।");
       return;
     }
-
-    if (
-      Number(gateAnswer) !== challenge.answer
-    ) {
-      Alert.alert(
-        "সঠিক উত্তর হয়নি",
-        "প্রশ্নটি আবার দেখে চেষ্টা করুন।",
-      );
+    if (Number(gateAnswer) !== challenge.answer) {
+      Alert.alert("সঠিক উত্তর হয়নি", "প্রশ্নটি আবার দেখে চেষ্টা করুন।");
       setGateAnswer("");
       return;
     }
-
     setUnlocked(true);
   };
 
-  const donate = () => {
+  const donate = async () => {
     if (!validAmount) {
       Alert.alert(
         "সঠিক পরিমাণ দিন",
@@ -127,1500 +115,766 @@ export default function DonationScreen({
     }
 
     setSubmitting(true);
-
-    setTimeout(() => {
-      setSubmitting(false);
-
+    try {
+      if (isAuthenticated) {
+        const record = await donationService.createDonation(numericAmount, method);
+        setHistory((prev) => [record, ...prev]);
+        Alert.alert(
+          "সহযোগিতা সংরক্ষিত হয়েছে",
+          `৳${numericAmount.toLocaleString()} (${method})\n\nআপনার contribution টি Supabase database-এ সংরক্ষিত হয়েছে (Status: ${record.status})। শিশুদের শিক্ষার পাশে থাকার জন্য ধন্যবাদ!`,
+        );
+      } else {
+        Alert.alert(
+          "Demo Support Preview",
+          `৳${numericAmount.toLocaleString()} via ${method}\n\nDatabase-এ স্থায়ীভাবে রেকর্ড রাখতে অনুগ্রহ করে Parent Account-এ login করুন।`,
+        );
+      }
+    } catch (err) {
       Alert.alert(
-        "Demo Donation Successful",
-        `৳${numericAmount.toLocaleString()} via ${method}\n\nধন্যবাদ শিশুদের শিক্ষাকে সহযোগিতা করার জন্য!`,
+        "সহযোগিতা সম্পন্ন হয়নি",
+        err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
       );
-    }, 550);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <SafeAreaView style={styles.safe}>
-      <KeyboardAvoidingView
-        style={styles.keyboard}
-        behavior={
-          Platform.OS === "ios"
-            ? "padding"
-            : undefined
-        }
-      >
-        <View style={styles.page}>
-          <ScrollView
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            contentContainerStyle={[
-              styles.scrollContent,
-              {
-                paddingHorizontal:
-                  horizontalPadding,
-                paddingTop: isShortScreen
-                  ? 7
-                  : 12,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.shell,
-                { maxWidth },
-              ]}
+    <WebAppShell
+      navigation={navigation}
+      active="Donation"
+      title="সহযোগিতা করুন"
+      subtitle="Voluntary Learning Support"
+      onBack={() => navigation.goBack()}
+    >
+      {!unlocked ? (
+        <View style={styles.gateShell}>
+          <View style={styles.gateCard}>
+            <View style={styles.gateBadge}>
+              <Text style={styles.gateBadgeIcon}>🛡️</Text>
+            </View>
+            <Text style={styles.gateTitle}>Parent Verification</Text>
+            <Text style={styles.gateDesc}>
+              Payment ও donation option দেখার আগে বড়দের এই ছোট্ট প্রশ্নটির উত্তর দিন।
+            </Text>
+
+            <View style={styles.challengeBox}>
+              <Text style={styles.challengeLabel}>সঠিক উত্তর কত হবে?</Text>
+              <Text style={styles.challengeExpr}>
+                {challenge.first} − {challenge.second} = ?
+              </Text>
+            </View>
+
+            <TextInput
+              value={gateAnswer}
+              onChangeText={(value) => setGateAnswer(value.replace(/[^0-9]/g, ""))}
+              onSubmitEditing={unlock}
+              keyboardType="number-pad"
+              maxLength={3}
+              placeholder="উত্তর লিখুন"
+              style={styles.gateInput}
+              accessibilityLabel="Adult verification answer"
+            />
+
+            <Pressable
+              onPress={unlock}
+              style={({ pressed }) => [styles.unlockBtn, pressed && styles.pressed]}
             >
-              <View style={styles.header}>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="ফিরে যাই"
-                  onPress={() =>
-                    navigation.goBack()
-                  }
-                  style={({ pressed }) => [
-                    styles.backButton,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text style={styles.backIcon}>
-                    ‹
-                  </Text>
-                </Pressable>
+              <Text style={styles.unlockBtnText}>Donation Options দেখুন →</Text>
+            </Pressable>
 
-                <View style={styles.headerCopy}>
-                  <Text
-                    style={styles.headerEyebrow}
-                  >
-                    SUPPORT LEARNING
-                  </Text>
-                  <Text style={styles.headerTitle}>
-                    সহযোগিতা করুন
-                  </Text>
-                </View>
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Parent area"
-                  onPress={() =>
-                    navigation.navigate(
-                      "AdultGate",
-                      {
-                        destination: "parent",
-                      },
-                    )
-                  }
-                  style={({ pressed }) => [
-                    styles.parentButton,
-                    pressed && styles.pressed,
-                  ]}
-                >
-                  <Text
-                    style={styles.parentIcon}
-                  >
-                    👪
-                  </Text>
-                </Pressable>
+            <Text style={styles.gateNote}>
+              🔐 এই ধাপটি শিশুদের ভুলবশত payment screen খোলা থেকে সুরক্ষিত রাখে।
+            </Text>
+          </View>
+        </View>
+      ) : (
+        <View style={styles.mainLayout}>
+          <View style={styles.hero}>
+            <View style={styles.heroCopy}>
+              <Text style={styles.eyebrow}>VOLUNTARY SUPPORT</Text>
+              <Text style={styles.heroTitle}>শিশুদের শেখায় পাশে থাকুন</Text>
+              <Text style={styles.heroText}>
+                আপনার স্বেচ্ছা সহযোগিতা নতুন interactive lesson, ad-free পরিবেশ এবং
+                cloud curriculum server পরিচালনায় ব্যয় হয়।
+              </Text>
+              <View style={styles.voluntaryTag}>
+                <Text style={styles.voluntaryTagText}>
+                  ❤️ 100% স্বেচ্ছামূলক · কোনো গেম বা স্টার সুবিধা দেয় না
+                </Text>
               </View>
+            </View>
+            <Image
+              source="/images/tiger.png"
+              style={styles.tigerImg}
+              resizeMode="contain"
+            />
+          </View>
 
-              {!unlocked ? (
-                <View style={styles.gateCard}>
-                  <View style={styles.gateOrbOne} />
-                  <View style={styles.gateOrbTwo} />
+          {!isAuthenticated ? (
+            <View style={styles.authNotice}>
+              <View style={styles.authNoticeCopy}>
+                <Text style={styles.authNoticeTitle}>
+                  Database-এ রেকর্ড রাখতে Parent Login করুন
+                </Text>
+                <Text style={styles.authNoticeText}>
+                  বর্তমানে আপনি Guest হিসেবে আছেন। Parent account-এ login করলে প্রতিটি
+                  contribution Supabase database-এ সংরক্ষিত হবে এবং ইতিহাস দেখা যাবে।
+                </Text>
+              </View>
+              <Pressable
+                onPress={() => navigation.navigate("Login")}
+                style={styles.authLoginBtn}
+              >
+                <Text style={styles.authLoginBtnText}>Parent Login →</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={styles.connectedNotice}>
+              <Text style={styles.connectedNoticeText}>
+                ✓ Signed in as {user?.name} ({user?.email}) — Donations will be saved to Supabase DB
+              </Text>
+            </View>
+          )}
 
-                  <View
-                    style={styles.gateIconCircle}
-                  >
-                    <Text style={styles.gateIcon}>
-                      🛡️
-                    </Text>
-                  </View>
+          <View style={[styles.columns, !isWide && styles.columnsStack]}>
+            {/* Form Column */}
+            <View style={styles.formCard}>
+              <Text style={styles.cardTitle}>পরিমাণ ও মাধ্যম নির্বাচন করুন</Text>
 
-                  <Text
-                    style={[
-                      styles.gateTitle,
-                      isTablet &&
-                        styles.gateTitleTablet,
-                    ]}
-                  >
-                    Parent verification
-                  </Text>
-
-                  <Text style={styles.gateMessage}>
-                    Payment option দেখার আগে বড়দের
-                    প্রশ্নটির উত্তর দিন।
-                  </Text>
-
-                  <View
-                    style={styles.questionCard}
-                  >
-                    <Text
-                      style={styles.questionLabel}
-                    >
-                      কত হবে?
-                    </Text>
-                    <Text
+              <Text style={styles.fieldLabel}>দ্রুত পরিমাণ (BDT)</Text>
+              <View style={styles.amountRow}>
+                {QUICK_AMOUNTS.map((item) => {
+                  const selected = amount === item;
+                  return (
+                    <Pressable
+                      key={item}
+                      onPress={() => setAmount(item)}
                       style={[
-                        styles.question,
-                        isTablet &&
-                          styles.questionTablet,
+                        styles.amountChip,
+                        selected && styles.amountChipSelected,
                       ]}
                     >
-                      {challenge.first} −{" "}
-                      {challenge.second} = ?
-                    </Text>
-                  </View>
-
-                  <Text style={styles.fieldLabel}>
-                    উত্তর
-                  </Text>
-
-                  <TextInput
-                    value={gateAnswer}
-                    onChangeText={(value) =>
-                      setGateAnswer(
-                        value.replace(
-                          /[^0-9]/g,
-                          "",
-                        ),
-                      )
-                    }
-                    onSubmitEditing={unlock}
-                    keyboardType="number-pad"
-                    returnKeyType="done"
-                    maxLength={3}
-                    placeholder="উত্তর লিখুন"
-                    placeholderTextColor="#AAA1AE"
-                    selectionColor="#7553BA"
-                    style={styles.gateInput}
-                    accessibilityLabel="Adult verification answer"
-                  />
-
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={unlock}
-                    style={({ pressed }) => [
-                      styles.unlockButton,
-                      pressed &&
-                        styles.unlockButtonPressed,
-                    ]}
-                  >
-                    <View
-                      style={
-                        styles.unlockIconCircle
-                      }
-                    >
-                      <Text
-                        style={styles.unlockIcon}
-                      >
-                        ✓
-                      </Text>
-                    </View>
-
-                    <Text
-                      style={styles.unlockText}
-                    >
-                      Donation option খুলুন
-                    </Text>
-
-                    <Text
-                      style={styles.unlockArrow}
-                    >
-                      →
-                    </Text>
-                  </Pressable>
-
-                  <View style={styles.gateNote}>
-                    <Text
-                      style={styles.gateNoteIcon}
-                    >
-                      🔐
-                    </Text>
-                    <Text
-                      style={styles.gateNoteText}
-                    >
-                      এই verification শিশুদের
-                      accidental payment action থেকে
-                      দূরে রাখে।
-                    </Text>
-                  </View>
-                </View>
-              ) : (
-                <>
-                  <View style={styles.hero}>
-                    <View
-                      style={styles.heroOrbOne}
-                    />
-                    <View
-                      style={styles.heroOrbTwo}
-                    />
-
-                    <View style={styles.heroCopy}>
-                      <Text
-                        style={styles.heroEyebrow}
-                      >
-                        VOLUNTARY SUPPORT
-                      </Text>
                       <Text
                         style={[
-                          styles.heroTitle,
-                          isSmallPhone &&
-                            styles.heroTitleSmall,
-                          isTablet &&
-                            styles.heroTitleTablet,
+                          styles.amountChipText,
+                          selected && styles.amountChipTextSelected,
                         ]}
                       >
-                        শিশুদের শেখায়
-                        {"\n"}পাশে থাকুন
-                      </Text>
-
-                      <Text
-                        style={styles.heroText}
-                      >
-                        আপনার স্বেচ্ছা সহযোগিতা
-                        content, server এবং app
-                        maintenance-এ ব্যবহার হবে।
-                      </Text>
-                    </View>
-
-                    <View
-                      style={styles.tigerCircle}
-                    >
-                      <Image
-                        source={'/images/tiger.png'}
-                        style={styles.tiger}
-                        resizeMode="contain"
-                      />
-                    </View>
-
-                    <View
-                      style={styles.voluntaryBadge}
-                    >
-                      <Text
-                        style={
-                          styles.voluntaryIcon
-                        }
-                      >
-                        ❤️
-                      </Text>
-                      <Text
-                        style={
-                          styles.voluntaryText
-                        }
-                      >
-                        100% voluntary
-                      </Text>
-                    </View>
-                  </View>
-
-                  <View style={styles.impactCard}>
-                    <View
-                      style={styles.cardHeader}
-                    >
-                      <View
-                        style={
-                          styles.impactIconCircle
-                        }
-                      >
-                        <Text
-                          style={
-                            styles.impactIcon
-                          }
-                        >
-                          🌱
-                        </Text>
-                      </View>
-
-                      <View
-                        style={
-                          styles.cardHeaderCopy
-                        }
-                      >
-                        <Text
-                          style={
-                            styles.cardEyebrow
-                          }
-                        >
-                          YOUR IMPACT
-                        </Text>
-                        <Text
-                          style={styles.cardTitle}
-                        >
-                          সহায়তার প্রভাব
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View
-                      style={styles.impactList}
-                    >
-                      <ImpactRow
-                        icon="🧩"
-                        title="নতুন interactive lesson"
-                        text="শিশুবান্ধব activity ও game তৈরি।"
-                      />
-                      <ImpactRow
-                        icon="📚"
-                        title="Ad-free learning"
-                        text="মনোযোগ নষ্ট না করে নিরাপদ শেখা।"
-                      />
-                      <ImpactRow
-                        icon="☁️"
-                        title="Server ও content maintenance"
-                        text="Cloud data ও curriculum সচল রাখা।"
-                        last
-                      />
-                    </View>
-                  </View>
-
-                  <View
-                    style={styles.donationCard}
-                  >
-                    <View
-                      style={styles.cardHeader}
-                    >
-                      <View
-                        style={
-                          styles.amountIconCircle
-                        }
-                      >
-                        <Text
-                          style={
-                            styles.amountHeaderIcon
-                          }
-                        >
-                          ৳
-                        </Text>
-                      </View>
-
-                      <View
-                        style={
-                          styles.cardHeaderCopy
-                        }
-                      >
-                        <Text
-                          style={
-                            styles.cardEyebrow
-                          }
-                        >
-                          DONATION AMOUNT
-                        </Text>
-                        <Text
-                          style={styles.cardTitle}
-                        >
-                          পরিমাণ নির্বাচন করুন
-                        </Text>
-                      </View>
-                    </View>
-
-                    <View style={styles.amountRow}>
-                      {QUICK_AMOUNTS.map(
-                        (item) => {
-                          const selected =
-                            amount === item;
-
-                          return (
-                            <Pressable
-                              key={item}
-                              onPress={() =>
-                                setAmount(item)
-                              }
-                              style={({ pressed }) => [
-                                styles.amountButton,
-                                selected &&
-                                  styles.amountButtonSelected,
-                                pressed &&
-                                  styles.pressed,
-                              ]}
-                            >
-                              <Text
-                                style={[
-                                  styles.amountText,
-                                  selected &&
-                                    styles.amountTextSelected,
-                                ]}
-                              >
-                                ৳{item}
-                              </Text>
-                            </Pressable>
-                          );
-                        },
-                      )}
-                    </View>
-
-                    <Text
-                      style={styles.fieldLabel}
-                    >
-                      Custom amount
-                    </Text>
-
-                    <View
-                      style={[
-                        styles.customInputWrap,
-                        amount &&
-                        !validAmount
-                          ? styles.customInputError
-                          : null,
-                      ]}
-                    >
-                      <Text
-                        style={styles.currencyIcon}
-                      >
-                        ৳
-                      </Text>
-
-                      <TextInput
-                        value={amount}
-                        editable={!submitting}
-                        onChangeText={(value) =>
-                          setAmount(
-                            value.replace(
-                              /[^0-9]/g,
-                              "",
-                            ),
-                          )
-                        }
-                        keyboardType="number-pad"
-                        placeholder="500"
-                        placeholderTextColor="#AAA1AE"
-                        selectionColor="#7553BA"
-                        maxLength={6}
-                        style={styles.customInput}
-                        accessibilityLabel="Donation amount"
-                      />
-                    </View>
-
-                    {amount &&
-                    !validAmount ? (
-                      <Text
-                        style={
-                          styles.amountErrorText
-                        }
-                      >
-                        ৳10 থেকে ৳100,000-এর মধ্যে
-                        পরিমাণ দিন।
-                      </Text>
-                    ) : null}
-
-                    <Text
-                      style={[
-                        styles.fieldLabel,
-                        styles.methodLabel,
-                      ]}
-                    >
-                      Payment method
-                    </Text>
-
-                    <View
-                      style={styles.methodList}
-                    >
-                      {PAYMENT_METHODS.map(
-                        (item) => {
-                          const selected =
-                            method === item.id;
-
-                          return (
-                            <Pressable
-                              key={item.id}
-                              onPress={() =>
-                                setMethod(item.id)
-                              }
-                              style={({ pressed }) => [
-                                styles.methodButton,
-                                selected &&
-                                  styles.methodButtonSelected,
-                                pressed &&
-                                  styles.pressed,
-                              ]}
-                            >
-                              <View
-                                style={[
-                                  styles.methodIconCircle,
-                                  selected &&
-                                    styles.methodIconCircleSelected,
-                                ]}
-                              >
-                                <Text
-                                  style={
-                                    styles.methodIcon
-                                  }
-                                >
-                                  {item.icon}
-                                </Text>
-                              </View>
-
-                              <View
-                                style={
-                                  styles.methodCopy
-                                }
-                              >
-                                <Text
-                                  style={[
-                                    styles.methodTitle,
-                                    selected &&
-                                      styles.methodTitleSelected,
-                                  ]}
-                                >
-                                  {item.id}
-                                </Text>
-                                <Text
-                                  style={
-                                    styles.methodSubtitle
-                                  }
-                                >
-                                  {item.subtitle}
-                                </Text>
-                              </View>
-
-                              <View
-                                style={[
-                                  styles.radioOuter,
-                                  selected &&
-                                    styles.radioOuterSelected,
-                                ]}
-                              >
-                                {selected ? (
-                                  <View
-                                    style={
-                                      styles.radioInner
-                                    }
-                                  />
-                                ) : null}
-                              </View>
-                            </Pressable>
-                          );
-                        },
-                      )}
-                    </View>
-
-                    <Pressable
-                      accessibilityRole="button"
-                      disabled={submitting}
-                      onPress={donate}
-                      style={({ pressed }) => [
-                        styles.donateButton,
-                        submitting &&
-                          styles.donateButtonDisabled,
-                        pressed &&
-                          !submitting &&
-                          styles.donateButtonPressed,
-                      ]}
-                    >
-                      <View
-                        style={
-                          styles.donateIconCircle
-                        }
-                      >
-                        <Text
-                          style={styles.donateIcon}
-                        >
-                          {submitting
-                            ? "…"
-                            : "❤️"}
-                        </Text>
-                      </View>
-
-                      <View
-                        style={
-                          styles.donateCopy
-                        }
-                      >
-                        <Text
-                          style={styles.donateText}
-                        >
-                          {submitting
-                            ? "Processing demo…"
-                            : `Demo Donate ৳${
-                                validAmount
-                                  ? numericAmount.toLocaleString()
-                                  : "0"
-                              }`}
-                        </Text>
-                        <Text
-                          style={
-                            styles.donateSubtext
-                          }
-                        >
-                          via {method}
-                        </Text>
-                      </View>
-
-                      <Text
-                        style={styles.donateArrow}
-                      >
-                        →
+                        ৳{item}
                       </Text>
                     </Pressable>
+                  );
+                })}
+              </View>
 
-                    <View
-                      style={styles.disclaimerCard}
+              <Text style={styles.fieldLabel}>কাস্টম পরিমাণ</Text>
+              <View style={styles.customInputWrap}>
+                <Text style={styles.currencySymbol}>৳</Text>
+                <TextInput
+                  value={amount}
+                  editable={!submitting}
+                  onChangeText={(value) => setAmount(value.replace(/[^0-9]/g, ""))}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  placeholder="500"
+                  style={styles.customInput}
+                />
+              </View>
+              {amount && !validAmount ? (
+                <Text style={styles.errorText}>
+                  ৳10 থেকে ৳100,000-এর মধ্যে পরিমাণ লিখুন।
+                </Text>
+              ) : null}
+
+              <Text style={[styles.fieldLabel, { marginTop: 14 }]}>
+                Payment Method
+              </Text>
+              <View style={styles.methodList}>
+                {PAYMENT_METHODS.map((item) => {
+                  const selected = method === item.id;
+                  return (
+                    <Pressable
+                      key={item.id}
+                      onPress={() => setMethod(item.id)}
+                      style={[
+                        styles.methodRow,
+                        selected && styles.methodRowSelected,
+                      ]}
                     >
-                      <Text
-                        style={
-                          styles.disclaimerIcon
-                        }
-                      >
-                        ℹ️
-                      </Text>
-                      <Text
-                        style={
-                          styles.disclaimerText
-                        }
-                      >
-                        এটি university prototype।
-                        Real payment gateway সংযুক্ত
-                        নয়। Donation কোনো stars,
-                        points বা learning advantage
-                        দেয় না।
-                      </Text>
-                    </View>
-                  </View>
-                </>
-              )}
-            </View>
-          </ScrollView>
+                      <Text style={styles.methodIcon}>{item.icon}</Text>
+                      <View style={styles.methodCopy}>
+                        <Text style={styles.methodName}>{item.id}</Text>
+                        <Text style={styles.methodSub}>{item.subtitle}</Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.radio,
+                          selected && styles.radioSelected,
+                        ]}
+                      />
+                    </Pressable>
+                  );
+                })}
+              </View>
 
-          <View
-            style={[
-              styles.bottomNavWrap,
-              {
-                paddingHorizontal:
-                  horizontalPadding,
-              },
-            ]}
-          >
-            <View
-              style={[
-                styles.bottomNavShell,
-                { maxWidth },
-              ]}
-            >
-              <BottomNav
-                navigation={navigation}
-                active="Donation"
-              />
+              <Pressable
+                disabled={submitting}
+                onPress={() => void donate()}
+                style={({ pressed }) => [
+                  styles.submitBtn,
+                  submitting && styles.disabled,
+                  pressed && !submitting && styles.pressed,
+                ]}
+              >
+                {submitting ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.submitBtnText}>
+                    {isAuthenticated ? "সহযোগিতা রেকর্ড করুন" : "Demo Donate"} ৳
+                    {validAmount ? numericAmount.toLocaleString() : "0"} ({method})
+                  </Text>
+                )}
+              </Pressable>
+
+              <Text style={styles.disclaimer}>
+                ℹ️ এটি educational prototype। Real payment gateway সংযুক্ত নয়।
+              </Text>
+            </View>
+
+            {/* Impact & DB History Column */}
+            <View style={styles.sideCol}>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>সহায়তার প্রভাব</Text>
+                <View style={styles.impactList}>
+                  <ImpactItem
+                    icon="🧩"
+                    title="Interactive Bangla Lessons"
+                    desc="Class 1–3 এর জন্য নতুন গল্প ও ধাঁধা তৈরি।"
+                  />
+                  <ImpactItem
+                    icon="🛡️"
+                    title="100% Ad-Free & Safe"
+                    desc="শিশুদের জন্য নিরাপদ ও বিভ্রান্তিহীন পরিবেশ।"
+                  />
+                  <ImpactItem
+                    icon="☁️"
+                    title="Cloud Curriculum Sync"
+                    desc="সব পাঠ ও অগ্রগতি Supabase cloud-এ সুরক্ষিত রাখা।"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.card}>
+                <View style={styles.historyHeader}>
+                  <Text style={styles.cardTitle}>সহায়তার ইতিহাস</Text>
+                  {isAuthenticated ? (
+                    <Pressable onPress={() => void loadHistory()}>
+                      <Text style={styles.refreshLink}>↻ রিফ্রেশ</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+
+                {!isAuthenticated ? (
+                  <Text style={styles.emptyText}>
+                    Parent account-এ login করলে আপনার সংরক্ষিত donations এখানে দেখাবে।
+                  </Text>
+                ) : loadingHistory ? (
+                  <ActivityIndicator size="small" color="#6D4EC9" />
+                ) : history.length === 0 ? (
+                  <Text style={styles.emptyText}>
+                    এখনো কোনো donation রেকর্ড নেই।
+                  </Text>
+                ) : (
+                  <View style={styles.historyList}>
+                    {history.map((item) => (
+                      <View key={item.id} style={styles.historyRow}>
+                        <View>
+                          <Text style={styles.historyAmount}>
+                            ৳{item.amountBdt.toLocaleString()} · {item.paymentMethod}
+                          </Text>
+                          <Text style={styles.historyDate}>
+                            {formatDate(item.createdAt)}
+                          </Text>
+                        </View>
+                        <View style={styles.statusPill}>
+                          <Text style={styles.statusPillText}>{item.status}</Text>
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                )}
+              </View>
             </View>
           </View>
         </View>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      )}
+    </WebAppShell>
   );
 }
 
-function ImpactRow({
+function ImpactItem({
   icon,
   title,
-  text,
-  last = false,
+  desc,
 }: {
   icon: string;
   title: string;
-  text: string;
-  last?: boolean;
+  desc: string;
 }) {
   return (
-    <View
-      style={[
-        styles.impactRow,
-        !last && styles.impactBorder,
-      ]}
-    >
-      <View style={styles.impactRowIcon}>
-        <Text
-          style={styles.impactRowEmoji}
-        >
-          {icon}
-        </Text>
+    <View style={styles.impactItem}>
+      <View style={styles.impactIconBox}>
+        <Text style={styles.impactIcon}>{icon}</Text>
       </View>
-
-      <View style={styles.impactRowCopy}>
-        <Text style={styles.impactRowTitle}>
-          {title}
-        </Text>
-        <Text style={styles.impactRowText}>
-          {text}
-        </Text>
+      <View style={styles.impactCopy}>
+        <Text style={styles.impactTitle}>{title}</Text>
+        <Text style={styles.impactDesc}>{desc}</Text>
       </View>
-
-      <Text style={styles.checkIcon}>✓</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: {
-    flex: 1,
-    backgroundColor: "#F6F3F8",
-  },
-
-  keyboard: {
-    flex: 1,
-  },
-
-  page: {
-    flex: 1,
-    backgroundColor: "#F6F3F8",
-  },
-
-  scrollContent: {
-    paddingBottom: 108,
-  },
-
-  shell: {
-    width: "100%",
-    alignSelf: "center",
-  },
-
-  header: {
-    minHeight: 58,
-    flexDirection: "row",
+  gateShell: {
     alignItems: "center",
-    marginBottom: 10,
+    paddingVertical: 20,
   },
-
-  backButton: {
-    width: 42,
-    height: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 21,
-    backgroundColor: "#FFFFFF",
-  },
-
-  backIcon: {
-    marginTop: -4,
-    fontSize: 32,
-    fontWeight: "500",
-    color: "#28232B",
-  },
-
-  headerCopy: {
-    flex: 1,
-    alignItems: "center",
-    marginHorizontal: 8,
-  },
-
-  headerEyebrow: {
-    fontSize: 8,
-    letterSpacing: 1.4,
-    fontWeight: "900",
-    color: "#978D9B",
-  },
-
-  headerTitle: {
-    marginTop: 2,
-    fontSize: 16,
-    fontWeight: "900",
-    color: "#211D23",
-  },
-
-  parentButton: {
-    width: 42,
-    height: 42,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 21,
-    backgroundColor: "#EEE6FF",
-  },
-
-  parentIcon: {
-    fontSize: 19,
-  },
-
-  pressed: {
-    transform: [{ scale: 0.96 }],
-    opacity: 0.88,
-  },
-
   gateCard: {
-    position: "relative",
-    overflow: "hidden",
+    width: "100%",
+    maxWidth: 480,
+    padding: 28,
+    borderRadius: 28,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E4DDF0",
     alignItems: "center",
-    padding: 20,
-    borderRadius: 30,
-    backgroundColor: "#CBBBF2",
+    gap: 14,
   },
-
-  gateOrbOne: {
-    position: "absolute",
-    top: -70,
-    right: -55,
-    width: 190,
-    height: 190,
-    borderRadius: 95,
-    backgroundColor:
-      "rgba(255,255,255,0.23)",
-  },
-
-  gateOrbTwo: {
-    position: "absolute",
-    left: -55,
-    bottom: -80,
-    width: 180,
-    height: 180,
-    borderRadius: 90,
-    backgroundColor:
-      "rgba(255,255,255,0.18)",
-  },
-
-  gateIconCircle: {
-    width: 78,
-    height: 78,
+  gateBadge: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    backgroundColor: "#EFE9FF",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 5,
-    borderColor:
-      "rgba(255,255,255,0.75)",
-    borderRadius: 39,
-    backgroundColor:
-      "rgba(255,255,255,0.43)",
   },
-
-  gateIcon: {
-    fontSize: 38,
-  },
-
-  gateTitle: {
-    marginTop: 11,
-    fontSize: 25,
-    fontWeight: "900",
-    color: "#171419",
-  },
-
-  gateTitleTablet: {
-    fontSize: 32,
-  },
-
-  gateMessage: {
-    maxWidth: 360,
-    marginTop: 6,
-    fontSize: 11,
-    lineHeight: 17,
-    fontWeight: "700",
-    color: "#5D5264",
-    textAlign: "center",
-  },
-
-  questionCard: {
-    width: "100%",
-    alignItems: "center",
-    marginTop: 15,
-    padding: 14,
-    borderRadius: 22,
-    backgroundColor:
-      "rgba(255,255,255,0.52)",
-  },
-
-  questionLabel: {
-    fontSize: 9,
-    fontWeight: "800",
-    color: "#776A83",
-  },
-
-  question: {
-    marginTop: 3,
+  gateBadgeIcon: {
     fontSize: 34,
+  },
+  gateTitle: {
+    fontSize: 24,
     fontWeight: "900",
-    color: "#4C337F",
+    color: "#1F192B",
   },
-
-  questionTablet: {
-    fontSize: 42,
+  gateDesc: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#5C546B",
+    textAlign: "center",
+    lineHeight: 22,
   },
-
-  fieldLabel: {
-    alignSelf: "flex-start",
-    marginTop: 14,
-    marginBottom: 7,
-    marginLeft: 4,
-    fontSize: 10,
+  challengeBox: {
+    width: "100%",
+    padding: 18,
+    borderRadius: 20,
+    backgroundColor: "#F3EEFF",
+    alignItems: "center",
+    gap: 4,
+  },
+  challengeLabel: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#6B5B8C",
+  },
+  challengeExpr: {
+    fontSize: 32,
     fontWeight: "900",
-    color: "#5A525D",
+    color: "#4B308C",
   },
-
   gateInput: {
     width: "100%",
-    minHeight: 57,
-    paddingHorizontal: 14,
+    minHeight: 54,
+    borderRadius: 16,
     borderWidth: 2,
-    borderColor:
-      "rgba(255,255,255,0.82)",
-    borderRadius: 19,
-    backgroundColor:
-      "rgba(255,255,255,0.72)",
+    borderColor: "#D9D1E8",
+    backgroundColor: "#FAF9FD",
+    textAlign: "center",
     fontSize: 20,
     fontWeight: "900",
-    color: "#28232B",
+    color: "#1F192B",
+  },
+  unlockBtn: {
+    width: "100%",
+    minHeight: 54,
+    borderRadius: 18,
+    backgroundColor: "#1E1928",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  unlockBtnText: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: "#FFFFFF",
+  },
+  gateNote: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#6E677D",
     textAlign: "center",
   },
-
-  unlockButton: {
-    width: "100%",
-    minHeight: 60,
+  mainLayout: {
+    gap: 18,
+  },
+  hero: {
     flexDirection: "row",
+    flexWrap: "wrap",
     alignItems: "center",
-    marginTop: 13,
-    paddingHorizontal: 7,
-    borderRadius: 30,
-    backgroundColor: "#1A171C",
+    justifyContent: "space-between",
+    gap: 16,
+    padding: 24,
+    borderRadius: 28,
+    backgroundColor: "#FFE6EF",
+    borderWidth: 1,
+    borderColor: "#F9CADC",
   },
-
-  unlockButtonPressed: {
-    transform: [{ translateY: 2 }],
-  },
-
-  unlockIconCircle: {
-    width: 46,
-    height: 46,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 23,
-    backgroundColor: "#C98BFF",
-  },
-
-  unlockIcon: {
-    fontSize: 18,
-    fontWeight: "900",
-    color: "#FFFFFF",
-  },
-
-  unlockText: {
+  heroCopy: {
     flex: 1,
-    marginLeft: 12,
+    minWidth: 260,
+    gap: 8,
+  },
+  eyebrow: {
+    fontSize: 11,
+    fontWeight: "900",
+    letterSpacing: 1.4,
+    color: "#B43767",
+  },
+  heroTitle: {
+    fontSize: 28,
+    fontWeight: "900",
+    color: "#291420",
+    lineHeight: 36,
+  },
+  heroText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#5C394A",
+    lineHeight: 22,
+  },
+  voluntaryTag: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: "#FFFFFF",
+  },
+  voluntaryTagText: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#B43767",
+  },
+  tigerImg: {
+    width: 130,
+    height: 130,
+  },
+  authNotice: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 14,
+    padding: 16,
+    borderRadius: 20,
+    backgroundColor: "#FFF5DB",
+    borderWidth: 1,
+    borderColor: "#F3D992",
+  },
+  authNoticeCopy: {
+    flex: 1,
+    minWidth: 240,
+    gap: 3,
+  },
+  authNoticeTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#5C450D",
+  },
+  authNoticeText: {
     fontSize: 13,
-    fontWeight: "900",
+    fontWeight: "600",
+    color: "#6B541B",
+    lineHeight: 20,
+  },
+  authLoginBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 11,
+    borderRadius: 14,
+    backgroundColor: "#1E1928",
+  },
+  authLoginBtnText: {
+    fontSize: 13,
+    fontWeight: "800",
     color: "#FFFFFF",
   },
-
-  unlockArrow: {
-    marginRight: 13,
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#FFFFFF",
+  connectedNotice: {
+    padding: 13,
+    borderRadius: 16,
+    backgroundColor: "#E5F6E3",
+    borderWidth: 1,
+    borderColor: "#B3DFAD",
   },
-
-  gateNote: {
-    width: "100%",
+  connectedNoticeText: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#22631F",
+  },
+  columns: {
     flexDirection: "row",
     alignItems: "flex-start",
-    marginTop: 12,
-    padding: 10,
-    borderRadius: 17,
-    backgroundColor:
-      "rgba(255,255,255,0.42)",
+    gap: 18,
   },
-
-  gateNoteIcon: {
-    fontSize: 16,
+  columnsStack: {
+    flexDirection: "column",
   },
-
-  gateNoteText: {
-    flex: 1,
-    marginLeft: 8,
-    fontSize: 8,
-    lineHeight: 13,
-    fontWeight: "700",
-    color: "#655A6B",
-  },
-
-  hero: {
-    position: "relative",
-    overflow: "hidden",
-    minHeight: 250,
-    padding: 23,
-    borderRadius: 30,
-    backgroundColor: "#8FD6E8",
-  },
-
-  heroOrbOne: {
-    position: "absolute",
-    top: -82,
-    right: -62,
-    width: 225,
-    height: 225,
-    borderRadius: 113,
-    backgroundColor:
-      "rgba(255,255,255,0.30)",
-  },
-
-  heroOrbTwo: {
-    position: "absolute",
-    left: -70,
-    bottom: -95,
-    width: 215,
-    height: 215,
-    borderRadius: 108,
-    backgroundColor:
-      "rgba(255,255,255,0.20)",
-  },
-
-  heroCopy: {
-    zIndex: 2,
-    width: "64%",
-  },
-
-  heroEyebrow: {
-    fontSize: 9,
-    letterSpacing: 1.5,
-    fontWeight: "900",
-    color: "#396B78",
-  },
-
-  heroTitle: {
-    marginTop: 6,
-    fontSize: 30,
-    lineHeight: 37,
-    fontWeight: "900",
-    color: "#15313A",
-  },
-
-  heroTitleSmall: {
-    fontSize: 26,
-    lineHeight: 32,
-  },
-
-  heroTitleTablet: {
-    fontSize: 40,
-    lineHeight: 47,
-  },
-
-  heroText: {
-    marginTop: 8,
-    fontSize: 11,
-    lineHeight: 17,
-    fontWeight: "700",
-    color: "#3F6974",
-  },
-
-  tigerCircle: {
-    position: "absolute",
-    top: 25,
-    right: 18,
-    width: 126,
-    height: 126,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 6,
-    borderColor:
-      "rgba(255,255,255,0.78)",
-    borderRadius: 63,
-    backgroundColor:
-      "rgba(255,255,255,0.50)",
-  },
-
-  tiger: {
-    width: 110,
-    height: 110,
-  },
-
-  voluntaryBadge: {
-    position: "absolute",
-    left: 23,
-    bottom: 21,
-    minHeight: 39,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 7,
-    paddingHorizontal: 12,
-    borderRadius: 20,
+  formCard: {
+    flex: 1.1,
+    width: "100%",
+    padding: 22,
+    borderRadius: 24,
     backgroundColor: "#FFFFFF",
-  },
-
-  voluntaryIcon: {
-    fontSize: 15,
-  },
-
-  voluntaryText: {
-    fontSize: 9,
-    fontWeight: "900",
-    color: "#44646D",
-  },
-
-  impactCard: {
-    marginTop: 13,
-    padding: 15,
     borderWidth: 1,
-    borderColor: "#E1DCE5",
-    borderRadius: 25,
+    borderColor: "#E4DDF0",
+    gap: 12,
+  },
+  sideCol: {
+    flex: 0.9,
+    width: "100%",
+    gap: 16,
+  },
+  card: {
+    padding: 20,
+    borderRadius: 24,
     backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E4DDF0",
+    gap: 12,
   },
-
-  cardHeader: {
-    flexDirection: "row",
-    alignItems: "center",
-  },
-
-  impactIconCircle: {
-    width: 45,
-    height: 45,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 23,
-    backgroundColor: "#E4F4E1",
-  },
-
-  impactIcon: {
-    fontSize: 21,
-  },
-
-  cardHeaderCopy: {
-    flex: 1,
-    marginLeft: 10,
-  },
-
-  cardEyebrow: {
-    fontSize: 8,
-    letterSpacing: 1.3,
-    fontWeight: "900",
-    color: "#9B929F",
-  },
-
   cardTitle: {
-    marginTop: 2,
-    fontSize: 16,
-    fontWeight: "900",
-    color: "#29242B",
-  },
-
-  impactList: {
-    marginTop: 12,
-    overflow: "hidden",
-    borderRadius: 18,
-    backgroundColor: "#F8F6F9",
-  },
-
-  impactRow: {
-    minHeight: 65,
-    flexDirection: "row",
-    alignItems: "center",
-    padding: 10,
-  },
-
-  impactBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: "#E7E2E9",
-  },
-
-  impactRowIcon: {
-    width: 38,
-    height: 38,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 19,
-    backgroundColor: "#FFFFFF",
-  },
-
-  impactRowEmoji: {
     fontSize: 18,
-  },
-
-  impactRowCopy: {
-    flex: 1,
-    marginLeft: 9,
-  },
-
-  impactRowTitle: {
-    fontSize: 10,
     fontWeight: "900",
-    color: "#3D3740",
+    color: "#1F192B",
   },
-
-  impactRowText: {
-    marginTop: 2,
-    fontSize: 8,
-    lineHeight: 12,
-    fontWeight: "700",
-    color: "#847B87",
+  fieldLabel: {
+    fontSize: 12,
+    fontWeight: "800",
+    color: "#615873",
   },
-
-  checkIcon: {
-    fontSize: 17,
-    fontWeight: "900",
-    color: "#58A950",
-  },
-
-  donationCard: {
-    marginTop: 13,
-    padding: 15,
-    borderWidth: 1,
-    borderColor: "#E1DCE5",
-    borderRadius: 25,
-    backgroundColor: "#FFFFFF",
-  },
-
-  amountIconCircle: {
-    width: 45,
-    height: 45,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 23,
-    backgroundColor: "#FFF1C8",
-  },
-
-  amountHeaderIcon: {
-    fontSize: 22,
-    fontWeight: "900",
-    color: "#B77A13",
-  },
-
   amountRow: {
     flexDirection: "row",
-    gap: 8,
-    marginTop: 13,
+    gap: 10,
   },
-
-  amountButton: {
+  amountChip: {
     flex: 1,
-    minHeight: 51,
+    minHeight: 46,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: "#E2DCEB",
+    backgroundColor: "#FAF9FD",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 2,
-    borderColor: "#E1DCE5",
-    borderRadius: 18,
-    backgroundColor: "#F8F6F9",
   },
-
-  amountButtonSelected: {
-    borderColor: "#7553BA",
-    backgroundColor: "#EEE6FF",
+  amountChipSelected: {
+    backgroundColor: "#6D4EC9",
+    borderColor: "#6D4EC9",
   },
-
-  amountText: {
-    fontSize: 13,
+  amountChipText: {
+    fontSize: 15,
     fontWeight: "900",
-    color: "#625A65",
+    color: "#332B42",
   },
-
-  amountTextSelected: {
-    color: "#593C99",
+  amountChipTextSelected: {
+    color: "#FFFFFF",
   },
-
   customInputWrap: {
-    minHeight: 57,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 13,
+    paddingHorizontal: 14,
+    borderRadius: 16,
     borderWidth: 2,
-    borderColor: "#D9D2DE",
-    borderRadius: 19,
-    backgroundColor: "#FBFAFC",
+    borderColor: "#DCD4EA",
+    backgroundColor: "#FAF9FD",
+    gap: 8,
   },
-
-  customInputError: {
-    borderColor: "#D96363",
-    backgroundColor: "#FFF7F7",
-  },
-
-  currencyIcon: {
-    fontSize: 19,
+  currencySymbol: {
+    fontSize: 18,
     fontWeight: "900",
-    color: "#7553BA",
+    color: "#5D3EB3",
   },
-
   customInput: {
     flex: 1,
-    minHeight: 53,
-    marginLeft: 9,
     fontSize: 17,
-    fontWeight: "900",
-    color: "#28232B",
-  },
-
-  amountErrorText: {
-    marginTop: 6,
-    marginLeft: 4,
-    fontSize: 8,
     fontWeight: "800",
-    color: "#B34C4C",
+    color: "#1F192B",
   },
-
-  methodLabel: {
-    marginTop: 17,
+  errorText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#DC2626",
   },
-
   methodList: {
     gap: 8,
   },
-
-  methodButton: {
-    minHeight: 64,
+  methodRow: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 9,
+    gap: 12,
+    padding: 13,
+    borderRadius: 16,
     borderWidth: 2,
-    borderColor: "#E1DCE5",
-    borderRadius: 19,
-    backgroundColor: "#FBFAFC",
+    borderColor: "#E5DFEE",
+    backgroundColor: "#FAF9FD",
   },
-
-  methodButtonSelected: {
-    borderColor: "#7553BA",
-    backgroundColor: "#F4EFFF",
+  methodRowSelected: {
+    borderColor: "#6D4EC9",
+    backgroundColor: "#F3EEFF",
   },
-
-  methodIconCircle: {
-    width: 43,
-    height: 43,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 22,
-    backgroundColor: "#FFFFFF",
-  },
-
-  methodIconCircleSelected: {
-    backgroundColor: "#EEE6FF",
-  },
-
   methodIcon: {
-    fontSize: 21,
+    fontSize: 22,
   },
-
   methodCopy: {
     flex: 1,
-    marginLeft: 10,
   },
-
-  methodTitle: {
+  methodName: {
+    fontSize: 15,
+    fontWeight: "900",
+    color: "#1F192B",
+  },
+  methodSub: {
     fontSize: 12,
-    fontWeight: "900",
-    color: "#514A54",
+    fontWeight: "600",
+    color: "#6C647A",
   },
-
-  methodTitleSelected: {
-    color: "#593C99",
-  },
-
-  methodSubtitle: {
-    marginTop: 2,
-    fontSize: 8,
-    fontWeight: "700",
-    color: "#918895",
-  },
-
-  radioOuter: {
-    width: 22,
-    height: 22,
-    alignItems: "center",
-    justifyContent: "center",
+  radio: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
     borderWidth: 2,
-    borderColor: "#CBC4CE",
-    borderRadius: 11,
+    borderColor: "#BEB5CF",
   },
-
-  radioOuterSelected: {
-    borderColor: "#7553BA",
+  radioSelected: {
+    borderWidth: 5,
+    borderColor: "#6D4EC9",
   },
-
-  radioInner: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: "#7553BA",
-  },
-
-  donateButton: {
-    minHeight: 64,
-    flexDirection: "row",
-    alignItems: "center",
-    marginTop: 16,
-    paddingHorizontal: 7,
-    borderRadius: 32,
-    backgroundColor: "#E54884",
-    shadowColor: "#C43E70",
-    shadowOffset: {
-      width: 0,
-      height: 6,
-    },
-    shadowOpacity: 0.20,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-
-  donateButtonDisabled: {
-    opacity: 0.6,
-    shadowOpacity: 0,
-    elevation: 0,
-  },
-
-  donateButtonPressed: {
-    transform: [{ translateY: 2 }],
-  },
-
-  donateIconCircle: {
-    width: 50,
-    height: 50,
+  submitBtn: {
+    marginTop: 6,
+    minHeight: 54,
+    borderRadius: 18,
+    backgroundColor: "#E14981",
     alignItems: "center",
     justifyContent: "center",
-    borderRadius: 25,
-    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 18,
   },
-
-  donateIcon: {
-    fontSize: 20,
-  },
-
-  donateCopy: {
-    flex: 1,
-    marginLeft: 12,
-  },
-
-  donateText: {
-    fontSize: 13,
+  submitBtnText: {
+    fontSize: 15,
     fontWeight: "900",
     color: "#FFFFFF",
   },
-
-  donateSubtext: {
-    marginTop: 2,
-    fontSize: 8,
-    fontWeight: "700",
-    color: "#FFE6EF",
+  disabled: {
+    opacity: 0.6,
   },
-
-  donateArrow: {
-    marginRight: 14,
-    fontSize: 20,
-    fontWeight: "900",
-    color: "#FFFFFF",
+  pressed: {
+    transform: [{ scale: 0.98 }],
+    opacity: 0.9,
   },
-
-  disclaimerCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginTop: 13,
-    padding: 11,
-    borderRadius: 17,
-    backgroundColor: "#FFF3D0",
-  },
-
-  disclaimerIcon: {
-    width: 24,
-    height: 24,
+  disclaimer: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#6D657A",
     textAlign: "center",
-    textAlignVertical: "center",
-    borderRadius: 12,
-    backgroundColor: "#E1A329",
-    fontSize: 13,
-    fontWeight: "900",
-    color: "#FFFFFF",
   },
-
-  disclaimerText: {
+  impactList: {
+    gap: 12,
+  },
+  impactItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+  },
+  impactIconBox: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    backgroundColor: "#F3EEFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  impactIcon: {
+    fontSize: 20,
+  },
+  impactCopy: {
     flex: 1,
-    marginLeft: 8,
-    fontSize: 8,
-    lineHeight: 13,
-    fontWeight: "700",
-    color: "#715D2E",
   },
-
-  bottomNavWrap: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 7,
+  impactTitle: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#1F192B",
   },
-
-  bottomNavShell: {
-    width: "100%",
-    alignSelf: "center",
+  impactDesc: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#665E75",
+    lineHeight: 18,
+  },
+  historyHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  refreshLink: {
+    fontSize: 13,
+    fontWeight: "800",
+    color: "#5D3EB3",
+  },
+  emptyText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#6D657A",
+    lineHeight: 20,
+  },
+  historyList: {
+    gap: 8,
+  },
+  historyRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: "#FAF9FD",
+    borderWidth: 1,
+    borderColor: "#EAE4F3",
+  },
+  historyAmount: {
+    fontSize: 14,
+    fontWeight: "900",
+    color: "#1F192B",
+  },
+  historyDate: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: "#6D657A",
+  },
+  statusPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    backgroundColor: "#FFF3BF",
+  },
+  statusPillText: {
+    fontSize: 11,
+    fontWeight: "900",
+    color: "#8A5A00",
+    textTransform: "uppercase",
   },
 });

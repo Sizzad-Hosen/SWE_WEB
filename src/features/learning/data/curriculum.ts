@@ -101,6 +101,7 @@ export type MatchingActivity = {
   pairs: {
     emoji: string;
     word: string;
+    imageUrl?: string;
   }[];
 };
 
@@ -111,6 +112,7 @@ export type PictureChoiceActivity = {
   options: {
     emoji: string;
     label: string;
+    imageUrl?: string;
   }[];
   answer: number;
 };
@@ -121,8 +123,42 @@ export type DragGameActivity = {
   prompt: string;
   items: {
     emoji: string;
+    label?: string;
     target: string;
   }[];
+};
+
+export type PuzzleActivity = {
+  id: string;
+  type: "puzzle";
+  title: string;
+  mode:
+    | "missing_letter"
+    | "equation"
+    | "missing_number"
+    | "number_sequence"
+    | "counting"
+    | "ordering"
+    | "word_order"
+    | "numeric_answer";
+  prompt: string;
+  expression?: string;
+  pattern?: string;
+  sequenceText?: string;
+  options: string[];
+  words: string[];
+  correctOrder: string[];
+  correctAnswer: string;
+  acceptedAnswers: string[];
+  hint?: string;
+  voiceText?: string;
+  quantity?: number;
+  countItem?: {
+    emoji?: string;
+    label?: string;
+    imageUrl?: string;
+  };
+  unit?: string;
 };
 
 export type ChoiceActivity = {
@@ -157,6 +193,7 @@ export type Activity =
   | MatchingActivity
   | PictureChoiceActivity
   | DragGameActivity
+  | PuzzleActivity
   | ChoiceActivity
   | QuizActivity;
 

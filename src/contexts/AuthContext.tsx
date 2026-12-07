@@ -34,6 +34,23 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
+function isPasswordRecoveryUrl(url: string | null): url is string {
+  if (!url) return false;
+  const matchesRedirect =
+    url.startsWith(env.PASSWORD_RESET_REDIRECT_URL) ||
+    url.startsWith(window.location.origin);
+  if (!matchesRedirect) return false;
+
+  const fragment = url.includes('#') ? url.split('#')[1] ?? '' : '';
+  const query = url.includes('?') ? (url.split('?')[1]?.split('#')[0] ?? '') : '';
+  const params = new URLSearchParams(fragment || query);
+  const type = params.get('type');
+  const hasTokens = Boolean(params.get('access_token') && params.get('refresh_token'));
+  const hasError = Boolean(params.get('error_description'));
+
+  return type === 'recovery' || hasTokens || (hasError && (fragment.includes('recovery') || query.includes('recovery')));
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<ParentUser | null>(null);
   const [loading, setLoading] = useState(true);
@@ -68,7 +85,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     });
 
     const inspectUrl = (url: string | null) => {
-      if (active && url?.startsWith(env.PASSWORD_RESET_REDIRECT_URL)) {
+      if (active && isPasswordRecoveryUrl(url)) {
         setRecoveryUrl(url);
       }
     };
@@ -113,7 +130,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(await authService.updatePassword(password));
   }, []);
 
-  const clearPasswordRecovery = useCallback(() => setRecoveryUrl(null), []);
+  const clearPasswordRecovery = useCallback(() => {
+    setRecoveryUrl(null);
+    if (typeof window !== 'undefined' && (window.location.search || window.location.hash.includes('access_token'))) {
+      window.history.replaceState(null, '', window.location.pathname || '/');
+    }
+  }, []);
 
   const value = useMemo<AuthContextValue>(() => ({
     user,

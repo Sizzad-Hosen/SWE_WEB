@@ -1,5 +1,7 @@
-import React, { useState } from "react";
-import { View, Text, TouchableOpacity, StyleSheet } from "../../../web/dom";
+import React, { useEffect, useState } from "react";
+import { View, Text, Pressable, StyleSheet } from "../../../web/dom";
+import * as Speech from "../../../web/speech";
+
 type Props = {
   activity: {
     payload: {
@@ -8,35 +10,62 @@ type Props = {
       audio?: string;
     };
   };
+  onComplete?: () => void;
 };
 
-export default function AudioStoryActivity({ activity }: Props) {
+export default function AudioStoryActivity({ activity, onComplete }: Props) {
   const data = activity.payload;
   const [playing, setPlaying] = useState(false);
+  const [listened, setListened] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      void Speech.stop();
+    };
+  }, []);
 
   function playAudio() {
-    // পরে এখানে expo-audio যুক্ত হবে
+    void Speech.stop();
     setPlaying(true);
-
-    setTimeout(() => {
-      setPlaying(false);
-    }, 2000);
+    const hasBangla = /[\u0980-\u09FF]/.test(data.text);
+    Speech.speak(data.text, {
+      language: hasBangla ? "bn-BD" : "en-US",
+      rate: hasBangla ? 0.78 : 0.88,
+      pitch: 1.05,
+      onDone: () => {
+        setPlaying(false);
+        setListened(true);
+        onComplete?.();
+      },
+      onStopped: () => setPlaying(false),
+      onError: () => {
+        setPlaying(false);
+        setListened(true);
+        onComplete?.();
+      },
+    });
   }
 
   return (
     <View style={styles.container}>
-      <Text style={styles.emoji}>🔊</Text>
+      <View style={styles.iconCircle}>
+        <Text style={styles.emoji}>{playing ? "🔊" : "🎧"}</Text>
+      </View>
 
       <Text style={styles.title}>{data.title}</Text>
 
-      <Text style={styles.text}>{data.text}</Text>
+      <View style={styles.textCard}>
+        <Text style={styles.text}>{data.text}</Text>
+      </View>
 
-      <TouchableOpacity style={styles.button} onPress={playAudio}>
+      <Pressable
+        style={[styles.button, listened && styles.buttonDone]}
+        onPress={playAudio}
+      >
         <Text style={styles.buttonText}>
-          {playing ? "শুনছি..." : "শুনুন 🔊"}
+          {playing ? "শুনছি..." : listened ? "✓ আবার শুনি" : "শুনুন 🔊"}
         </Text>
-      </TouchableOpacity>
+      </Pressable>
     </View>
   );
 }
@@ -44,45 +73,53 @@ export default function AudioStoryActivity({ activity }: Props) {
 const styles = StyleSheet.create({
   container: {
     padding: 20,
-
     alignItems: "center",
+    gap: 16,
   },
-
+  iconCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: "#FFF3BF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
   emoji: {
-    fontSize: 60,
+    fontSize: 44,
   },
-
   title: {
-    fontSize: 26,
-
-    fontWeight: "700",
-
-    marginVertical: 15,
-  },
-
-  text: {
     fontSize: 22,
-
+    fontWeight: "900",
+    color: "#211D26",
     textAlign: "center",
-
-    lineHeight: 35,
   },
-
-  button: {
-    backgroundColor: "#FFD166",
-
-    paddingHorizontal: 30,
-
-    paddingVertical: 15,
-
+  textCard: {
+    width: "100%",
+    padding: 18,
     borderRadius: 20,
-
-    marginTop: 25,
+    backgroundColor: "#FAF8FD",
+    borderWidth: 1,
+    borderColor: "#E5DFEE",
   },
-
-  buttonText: {
-    fontSize: 20,
-
+  text: {
+    fontSize: 19,
     fontWeight: "700",
+    textAlign: "center",
+    lineHeight: 30,
+    color: "#2E2836",
+  },
+  button: {
+    backgroundColor: "#FFAA1F",
+    paddingHorizontal: 28,
+    paddingVertical: 14,
+    borderRadius: 20,
+  },
+  buttonDone: {
+    backgroundColor: "#54B948",
+  },
+  buttonText: {
+    fontSize: 17,
+    fontWeight: "900",
+    color: "#FFFFFF",
   },
 });

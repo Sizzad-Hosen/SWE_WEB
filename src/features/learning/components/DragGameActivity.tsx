@@ -17,6 +17,7 @@ import MimiCharacter from "./MimiCharacter";
 
 type DragItem = {
   emoji: string;
+  label?: string;
   target: string;
 };
 
@@ -176,7 +177,7 @@ export default function DragGameActivity({
     setDoneIndices(nextDoneIndices);
 
     speakBangla(
-      `${item.emoji} ${item.target} এ পৌঁছে গেছে।`,
+      `${item.label || item.emoji} ${item.target} এ পৌঁছে গেছে।`,
     );
 
     if (
@@ -371,7 +372,7 @@ export default function DragGameActivity({
               >
                 <View
                   style={[
-                    styles.emojiCircle,
+                    styles.emojiCircle, item.label && { width: "auto", minWidth: 72, paddingHorizontal: 14, borderRadius: 18 },
 
                     isDone &&
                       styles.emojiCircleDone,
@@ -384,7 +385,7 @@ export default function DragGameActivity({
                         styles.itemEmojiTablet,
                     ]}
                   >
-                    {item.emoji || "⭐"}
+                    {item.label ? <Text style={{ fontSize: 15, fontWeight: "900", color: isDone ? "#2E7D32" : "#2D2440", textAlign: "center" }}>{item.emoji ? `${item.emoji} ${item.label}` : item.label}</Text> : item.emoji || "⭐"}
                   </Text>
                 </View>
 

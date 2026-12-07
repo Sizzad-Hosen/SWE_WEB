@@ -6,7 +6,7 @@ import React, {
 } from "react";
 import {
   Animated,
-  Pressable,
+  Image, Pressable,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -19,6 +19,7 @@ import MimiCharacter from "./MimiCharacter";
 type Pair = {
   emoji: string;
   word: string;
+  imageUrl?: string;
 };
 
 type Props = {
@@ -383,7 +384,7 @@ export default function MatchingActivity({
                   ]}
                 >
                   <Text style={styles.emoji}>
-                    {pair.emoji || "⭐"}
+                    {pair.imageUrl ? <Image source={{ uri: pair.imageUrl }} style={{ width: 46, height: 46, borderRadius: 12 }} resizeMode="contain" /> : pair.emoji || "⭐"}
                   </Text>
                 </View>
 

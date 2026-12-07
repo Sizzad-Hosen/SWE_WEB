@@ -43,6 +43,7 @@ const ACTIVITY_TYPES: SupabaseActivityType[] = [
   "image_lesson",
   "video_lesson",
   "multiple_choice",
+  "puzzle",
 ];
 
 const STATUSES: PublicationStatus[] = [
@@ -233,6 +234,20 @@ function makeTemplate(
         question_source: "quiz_questions",
         shuffle_questions: false,
         pass_score_percent: 60,
+      };
+
+    case "puzzle":
+      return {
+        schema_version: 1,
+        reward_xp: 10,
+        content_engine: "universal_v1",
+        mode: "equation",
+        prompt: "সঠিক উত্তরটি লেখো বা বেছে নাও।",
+        expression: "৫ + ৩ = ?",
+        options: ["৭", "৮", "৯"],
+        correct_answer: "৮",
+        accepted_answers: ["8"],
+        hint: "৫-এর সাথে ৩ যোগ করো।",
       };
 
     default:

@@ -485,4 +485,48 @@ export const studentService = {
       void supabase.removeChannel(channel);
     };
   },
+
+  async signOutChild() {
+    if (!isSupabaseConfigured) {
+      return;
+    }
+    const { error } = await supabase.auth.signOut();
+    throwSupabaseError(error);
+  },
+
+  async updateProfile(
+    studentId: string,
+    updates: {
+      display_name?: string;
+      avatar_key?: string;
+      class_level?: number;
+    },
+  ) {
+    if (!isSupabaseConfigured || studentId.startsWith("local-")) {
+      return null;
+    }
+
+    const { data, error } = await supabase
+      .from("students")
+      .update({
+        ...updates,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", studentId)
+      .select(
+        [
+          "id",
+          "student_code",
+          "display_name",
+          "class_level",
+          "avatar_key",
+          "total_points",
+          "recovery_code",
+        ].join(", "),
+      )
+      .maybeSingle();
+
+    throwSupabaseError(error);
+    return (data as StudentRow | null) ?? null;
+  },
 };

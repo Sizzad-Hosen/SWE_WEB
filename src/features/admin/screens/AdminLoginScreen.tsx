@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Alert,
   KeyboardAvoidingView,
@@ -31,6 +31,18 @@ export default function AdminLoginScreen({
     useState(false);
   const [submitting, setSubmitting] =
     useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void adminService.getCurrentAdmin().then((existing) => {
+      if (active && existing) {
+        navigation.replace("AdminDashboard");
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [navigation]);
 
   const handleLogin = async () => {
     if (!email.trim() || !password) {
