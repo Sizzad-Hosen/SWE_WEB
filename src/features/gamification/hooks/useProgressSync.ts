@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { progressService } from '../services/progressService';
+import { progressApi as progressService } from '../../../api/progressApi';
 
 export function useProgressSync() {
   const [syncing, setSyncing] = useState(false);

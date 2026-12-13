@@ -7,17 +7,17 @@ import {
   StyleSheet,
   Text,
   View,
-} from "./src/web/dom";
-import { StatusBar } from "./src/web/status-bar";
+} from "../web/dom";
+import { StatusBar } from "../web/status-bar";
 
-import RootNavigator from "./src/navigation/RootNavigator";
-import { useAppLayout } from "./src/theme/layout";
-import { AuthProvider } from "./src/contexts/AuthContext";
-import { LanguageProvider, useLanguage } from "./src/i18n/LanguageContext";
-import { LanguageToggle } from "./src/components/LanguageToggle";
-import { useGamificationStore } from "./src/features/gamification/store/gamificationStore";
-import { useStudentStore } from "./src/features/student/store/studentStore";
-import { useLessonSessionStore } from "./src/features/learning/store/lessonSessionStore";
+import RootNavigator from "../navigation/RootNavigator";
+import { useAppLayout } from "../theme/layout";
+import { AuthProvider } from "../contexts/AuthContext";
+import { LanguageProvider, useLanguage } from "../i18n/LanguageContext";
+import { LanguageToggle } from "../components/LanguageToggle";
+import { useGamificationStore } from "../features/gamification/store/gamificationStore";
+import { useStudentStore } from "../features/student/store/studentStore";
+import { useLessonSessionStore } from "../features/learning/store/lessonSessionStore";
 
 function AppContent() {
   const [ready, setReady] = useState(false);

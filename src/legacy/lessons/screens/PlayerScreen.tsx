@@ -4,7 +4,7 @@ import { VideoView, useVideoPlayer } from '../../../web/video';
 import { Pressable, StyleSheet, Text, View } from '../../../web/dom';
 
 import type { ScreenProps } from '../../../navigation/routes';
-import { useGamificationStore } from '../../gamification/store/gamificationStore';
+import { useGamificationStore } from '../../../features/gamification/store/gamificationStore';
 
 export default function PlayerScreen({ route, navigation }: ScreenProps<'Player'>) {
   const { chapterId, title, videoUrl, quizId, nextChapterId } = route.params;

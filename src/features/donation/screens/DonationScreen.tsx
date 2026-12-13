@@ -14,10 +14,10 @@ import type { ScreenProps } from "../../../navigation/routes";
 import { WebAppShell } from "../../../components/WebAppShell";
 import { useAuth } from "../../../contexts/AuthContext";
 import {
-  donationService,
+  donationApi as donationService,
   type DonationMethod,
   type DonationRecord,
-} from "../services/donationService";
+} from "../../../api/donationApi";
 import { useLanguage } from "../../../i18n/LanguageContext";
 
 const QUICK_AMOUNTS = ["100", "500", "1000"] as const;

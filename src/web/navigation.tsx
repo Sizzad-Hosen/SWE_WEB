@@ -9,7 +9,17 @@ import React, {
   useState,
 } from 'react';
 
-type RouteEntry = { name: string; params?: any };
+import {
+  hasRecoveryHash,
+  normalizeLegacyHash,
+  pathForRoute,
+  routeFromPath,
+  seedHistory,
+  stackFromPath,
+  writeRoute,
+  type RouteEntry,
+} from '../navigation/paths';
+
 type Navigation = {
   navigate: (name: string, params?: any) => void;
   replace: (name: string, params?: any) => void;
@@ -27,7 +37,13 @@ export type NativeStackScreenProps<ParamList, RouteName extends keyof ParamList>
 
 const ParentNavigationContext = createContext<Navigation | null>(null);
 
+let legacyHashNormalized = false;
+
 export function NavigationContainer({ children }: { children: ReactNode }) {
+  if (!legacyHashNormalized && typeof window !== 'undefined') {
+    normalizeLegacyHash();
+    legacyHashNormalized = true;
+  }
   return <>{children}</>;
 }
 
@@ -46,6 +62,7 @@ function Navigator({
   children,
   initialRouteName,
   screenOptions: _screenOptions,
+  syncUrl = true,
 }: any) {
   const parentNavigation = useContext(ParentNavigationContext);
   const definitions = useMemo(
@@ -55,8 +72,11 @@ function Navigator({
         .map((child) => (child as ReactElement<ScreenDefinition>).props),
     [children],
   );
+  const names = useMemo(() => definitions.map((definition) => definition.name), [definitions]);
   const initial = initialRouteName ?? definitions[0]?.name;
-  const [stack, setStack] = useState<RouteEntry[]>([{ name: initial }]);
+  const [stack, setStack] = useState<RouteEntry[]>(() =>
+    syncUrl ? stackFromPath(window.location.pathname, names, initial) : [{ name: initial }],
+  );
   const current = stack[stack.length - 1];
 
   useEffect(() => {
@@ -70,12 +90,36 @@ function Navigator({
   }, [current?.name, stack.length]);
 
   useEffect(() => {
+    if (!syncUrl) return;
+    normalizeLegacyHash();
+    const next = stackFromPath(window.location.pathname, names, initial);
+    setStack(next);
+    seedHistory(next, names);
+  }, [initial, names, syncUrl]);
+
+  useEffect(() => {
+    if (!syncUrl) return;
     const onPopState = () => {
-      setStack((routes) => (routes.length > 1 ? routes.slice(0, -1) : routes));
+      if (hasRecoveryHash()) return;
+      setStack(stackFromPath(window.location.pathname, names, initial));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [initial, names, syncUrl]);
+
+  useEffect(() => {
+    if (!syncUrl || !current) return;
+    if (hasRecoveryHash()) return;
+    const expected = pathForRoute(current);
+    const actual = window.location.pathname.replace(/\/+$/, '') || '/';
+    const normalizedExpected = expected.replace(/\/+$/, '') || '/';
+    if (actual !== '/' && !routeFromPath(actual, names)) {
+      return;
+    }
+    if (actual !== normalizedExpected) {
+      writeRoute(current, 'replace');
+    }
+  }, [current, initial, names, syncUrl]);
 
   const navigation = useMemo<Navigation>(
     () => ({
@@ -85,17 +129,23 @@ function Navigator({
           if (top?.name === name && JSON.stringify(top?.params) === JSON.stringify(params)) {
             return routes;
           }
-          window.history.pushState({ screen: name }, '', `#/${name.toLowerCase()}`);
-          return [...routes, { name, params }];
+          const next = { name, params };
+          if (syncUrl) writeRoute(next, 'push');
+          return [...routes, next];
         });
       },
       replace(name, params) {
-        setStack((routes) => [...routes.slice(0, -1), { name, params }]);
-        window.history.replaceState({ screen: name }, '', `#/${name.toLowerCase()}`);
+        const next = { name, params };
+        setStack((routes) => [...routes.slice(0, -1), next]);
+        if (syncUrl) writeRoute(next, 'replace');
       },
       goBack() {
         setStack((routes) => {
-          if (routes.length > 1) return routes.slice(0, -1);
+          if (routes.length > 1) {
+            const next = routes.slice(0, -1);
+            if (syncUrl) writeRoute(next[next.length - 1], 'replace');
+            return next;
+          }
           parentNavigation?.goBack();
           return routes;
         });
@@ -107,26 +157,30 @@ function Navigator({
         const routes = state.routes?.length ? state.routes : [{ name: initial }];
         setStack(routes);
         const active = routes[state.index ?? routes.length - 1];
-        window.history.replaceState(
-          { screen: active.name },
-          '',
-          `#/${active.name.toLowerCase()}`,
-        );
+        if (syncUrl) writeRoute(active, 'replace');
       },
       setParams(params) {
-        setStack((routes) => [
-          ...routes.slice(0, -1),
-          {
-            ...routes[routes.length - 1],
-            params: { ...routes[routes.length - 1].params, ...params },
-          },
-        ]);
+        setStack((routes) => {
+          const next = [
+            ...routes.slice(0, -1),
+            {
+              ...routes[routes.length - 1],
+              params: { ...routes[routes.length - 1].params, ...params },
+            },
+          ];
+          if (syncUrl) writeRoute(next[next.length - 1], 'replace');
+          return next;
+        });
       },
       popToTop() {
-        setStack((routes) => routes.slice(0, 1));
+        setStack((routes) => {
+          const next = routes.slice(0, 1);
+          if (syncUrl && next[0]) writeRoute(next[0], 'replace');
+          return next;
+        });
       },
     }),
-    [initial, parentNavigation, stack.length],
+    [initial, parentNavigation, stack.length, syncUrl],
   );
 
   const definition =

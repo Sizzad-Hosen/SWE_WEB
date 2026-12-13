@@ -218,7 +218,11 @@ export default function ChapterPathScreen({
                     accessibilityRole="button"
                     disabled={!isUnlocked}
                     onPress={() =>
-                      navigation.navigate("Lesson", { chapterId: chapter.id })
+                      navigation.navigate("Lesson", {
+                        chapterId: chapter.id,
+                        classId,
+                        subjectId,
+                      })
                     }
                     style={({ pressed, hovered }) => [
                       styles.chapterCard,

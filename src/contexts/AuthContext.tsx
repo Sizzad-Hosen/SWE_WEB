@@ -9,12 +9,12 @@ import React, {
 import { Linking } from '../web/dom';
 
 import {
-  authService,
+  authApi as authService,
   type LoginPayload,
   type ParentUser,
   type RegisterParentPayload,
   type RegisterParentResult,
-} from '../features/auth/services/authService';
+} from '../api/authApi';
 import { env } from '../config/env';
 
 type AuthContextValue = {

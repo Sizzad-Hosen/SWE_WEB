@@ -21,10 +21,10 @@ import { useFocusEffect } from "../../../web/navigation";
 import type { ScreenProps } from "../../../navigation/routes";
 import type { PublicationStatus } from "../../learning/types/supabaseCurriculum";
 import {
-  adminService,
+  adminApi as adminService,
   type AdminChapter,
   type AdminUser,
-} from "../services/adminService";
+} from "../../../api/adminApi";
 
 const SUBJECTS = [
   { id: "bangla", label: "বাংলা" },

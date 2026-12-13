@@ -10,9 +10,9 @@ import {
 } from '../../../web/dom';
 
 import {
-  studentService,
+  studentApi as studentService,
   type PendingParentLinkRequest,
-} from '../../student/services/studentService';
+} from '../../../api/studentApi';
 import { colors, shadows } from '../../../theme/theme';
 
 type Props = {

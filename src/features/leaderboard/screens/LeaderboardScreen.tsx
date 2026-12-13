@@ -11,7 +11,7 @@ import type { ScreenProps } from "../../../navigation/routes";
 import { WebAppShell } from "../../../components/WebAppShell";
 import { useLeaderboard } from "../hooks/useLeaderboard";
 import { useLanguage } from "../../../i18n/LanguageContext";
-import type { LeaderboardProfile } from "../services/leaderboardService";
+import type { LeaderboardProfile } from "../../../api/leaderboardApi";
 
 function sourceBadge(
   item: LeaderboardProfile,

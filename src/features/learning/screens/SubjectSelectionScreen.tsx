@@ -23,7 +23,7 @@ import { useGamificationStore } from "../../gamification/store/gamificationStore
 import { ParentLinkRequestModal } from "../../parent/components/ParentLinkRequestModal";
 import { useStudentStore } from "../../student/store/studentStore";
 import { getSubjects } from "../data/curriculum";
-import { getPublishedChapters } from "../services/curriculumService";
+import { curriculumApi } from "../../../api/curriculumApi";
 
 type SubjectVisual = {
   bg: string;
@@ -44,6 +44,7 @@ function getSubjectVisual(id: string): SubjectVisual {
 
 export default function SubjectSelectionScreen({
   navigation,
+  route,
 }: ScreenProps<"Subjects">) {
   const { isPhone, isDesktop, isCompact } = useAppLayout();
   const { language, t, speechLang } = useLanguage();
@@ -54,7 +55,7 @@ export default function SubjectSelectionScreen({
   const stars = useGamificationStore((state) => state.stars);
   const completedChapters = useGamificationStore((state) => state.completedChapters);
 
-  const classId = student?.classLevel ?? 1;
+  const classId = route.params?.classId ?? student?.classLevel ?? 1;
   const subjects = useMemo(() => getSubjects(classId), [classId]);
 
   const [chapterCounts, setChapterCounts] = useState<Record<string, number>>({});
@@ -74,7 +75,7 @@ export default function SubjectSelectionScreen({
     void Promise.all(
       subjects.map(async (s) => {
         try {
-          const list = await getPublishedChapters(classId, s.id);
+          const list = await curriculumApi.getPublishedChapters(classId, s.id);
           return [s.id, list.length] as const;
         } catch {
           return [s.id, 0] as const;

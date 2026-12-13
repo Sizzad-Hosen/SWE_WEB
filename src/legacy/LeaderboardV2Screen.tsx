@@ -1,11 +1,11 @@
 import React from 'react';
-import { SafeAreaView, ScrollView, StyleSheet, Text, View } from '../../../web/dom';
-import type { ScreenProps } from '../../../navigation/routes';
-import { AppHeader } from '../../../components/AppHeader';
-import { BottomNav } from '../../../components/BottomNav';
-import { useStudentStore } from '../../student/store/studentStore';
-import { useGamificationStore } from '../../gamification/store/gamificationStore';
-import { colors, shadows } from '../../../theme/theme';
+import { SafeAreaView, ScrollView, StyleSheet, Text, View } from "../web/dom";
+import type { ScreenProps } from "../navigation/routes";
+import { AppHeader } from "./AppHeader";
+import { BottomNav } from "../components/BottomNav";
+import { useStudentStore } from "../features/student/store/studentStore";
+import { useGamificationStore } from "../features/gamification/store/gamificationStore";
+import { colors, shadows } from "../theme/theme";
 
 const demo = [
   { name: 'সাবা', avatar: '👧', points: 480, rank: 1 }, { name: 'আরিফ', avatar: '👦', points: 420, rank: 2 }, { name: 'রিয়া', avatar: '👧', points: 400, rank: 3 },

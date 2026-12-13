@@ -4,10 +4,10 @@ import { isSupabaseConfigured } from '../../../config/supabase';
 import { env } from '../../../config/env';
 import { getChapter, type CurriculumChapter } from '../data/curriculum';
 import { adaptSupabaseChapter } from '../services/supabaseCurriculumAdapter';
-import {
-  getCurriculumChapter,
-  getPublishedChapters,
-} from '../services/curriculumService';
+import { curriculumApi } from '../../../api/curriculumApi';
+
+const getCurriculumChapter = curriculumApi.getCurriculumChapter;
+const getPublishedChapters = curriculumApi.getPublishedChapters;
 
 export function useCurriculumChapter(chapterId: string) {
   const localChapter = useMemo(
@@ -48,7 +48,11 @@ export function useCurriculumChapter(chapterId: string) {
     setLoading(true);
     setError(null);
 
-    void getCurriculumChapter(chapterId)
+    const localMatch = getChapter(chapterId);
+    void getCurriculumChapter(chapterId, {
+      classId: localMatch?.classId,
+      subjectId: localMatch?.subject.id,
+    })
       .then(async (chapter) => {
         if (!active) return;
 

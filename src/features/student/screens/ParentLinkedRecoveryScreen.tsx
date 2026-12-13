@@ -22,9 +22,9 @@ import type { NativeStackScreenProps } from "../../../web/navigation";
 import { useAuth } from "../../../contexts/AuthContext";
 import type { GateStackParamList } from "../../../navigation/gateRoutes";
 import {
-  parentService,
+  parentApi as parentService,
   type ParentChild,
-} from "../../parent/services/parentService";
+} from "../../../api/parentApi";
 import { useStudentStore } from "../store/studentStore";
 
 type Props = NativeStackScreenProps<

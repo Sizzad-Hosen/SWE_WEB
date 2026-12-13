@@ -18,9 +18,9 @@ import type { ScreenProps } from "../../../navigation/routes";
 import { useGamificationStore } from "../../gamification/store/gamificationStore";
 import { getSubjects } from "../../learning/data/curriculum";
 import {
-  getPublishedChapters,
+  curriculumApi,
   type ChapterListItem,
-} from "../../learning/services/curriculumService";
+} from "../../../api/curriculumApi";
 import { ParentLinkRequestModal } from "../../parent/components/ParentLinkRequestModal";
 import { useStudentStore } from "../../student/store/studentStore";
 import {
@@ -109,7 +109,7 @@ export default function ProgressScreen({
         async (subject) =>
           [
             subject.id,
-            await getPublishedChapters(classId, subject.id),
+            await curriculumApi.getPublishedChapters(classId, subject.id),
           ] as const,
       ),
     )

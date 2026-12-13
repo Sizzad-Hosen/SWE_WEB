@@ -8,12 +8,12 @@ import {
   StyleSheet,
   Text,
   View,
-} from '../web/dom';
+} from "../web/dom";
 
 import type { ScreenProps } from '../navigation/routes';
 import { useStudentStore } from '../features/student/store/studentStore';
 import { useGamificationStore } from '../features/gamification/store/gamificationStore';
-import { getClassById } from '../features/lessons/data/lessonData';
+import { getClassById } from "./lessons/data/lessonData";
 
 const books = [
   { subjectId: 'bangla', title: 'বাংলা', subtitle: 'গল্পের বন', emoji: '📕', color: '#FF6B6B' },

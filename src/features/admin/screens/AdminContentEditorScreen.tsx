@@ -24,10 +24,10 @@ import type {
   SupabaseActivityType,
 } from "../../learning/types/supabaseCurriculum";
 import {
-  adminService,
+  adminApi as adminService,
   type AdminActivity,
   type AdminUser,
-} from "../services/adminService";
+} from "../../../api/adminApi";
 
 const ACTIVITY_TYPES: SupabaseActivityType[] = [
   "story_snippet",

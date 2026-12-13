@@ -60,7 +60,6 @@
 
 ```text
 SWE_WEB/
-├── App.tsx                       # Root application wrapper, providers, and AlertHost
 ├── index.html                    # Web entry HTML with Hind Siliguri & Plus Jakarta Sans fonts
 ├── vite.config.ts                # Vite configuration (host 0.0.0.0, port 3000, outDir dist/web)
 ├── package.json                  # Dependencies and npm scripts
@@ -69,14 +68,29 @@ SWE_WEB/
 │   ├── migrations/               # Database migrations & RLS policies
 │   └── release_security_audit.sql
 └── src/
-    ├── components/               # Shared UI components (WebAppShell, BottomNav, buttons, etc.)
+    ├── app/                      # Root App shell, providers, language toggle, and splash restore
+    ├── api/                      # Named frontend API endpoints and domain clients
+    │   ├── endpoints.ts          # REST-style route catalog (`/api/v1/...`)
+    │   ├── client.ts             # HTTP client used when `EXPO_PUBLIC_API_BASE_URL` is set
+    │   ├── authApi.ts            # Parent login, register, recovery, logout
+    │   ├── studentApi.ts         # Student create, restore, profile, parent-link
+    │   ├── curriculumApi.ts      # Published chapters and lesson content
+    │   ├── progressApi.ts        # Chapter completion and cloud progress sync
+    │   ├── leaderboardApi.ts     # Class ranking
+    │   ├── donationApi.ts        # Parent donation history and create
+    │   ├── parentApi.ts          # Linked children and link requests
+    │   └── adminApi.ts           # Admin login and content studio
+    ├── components/               # Shared UI components (WebAppShell, BottomNav, LanguageToggle)
     ├── config/                   # Env parsing & isolated Supabase clients (student, parent, admin)
     ├── contexts/                 # AuthContext (parent auth & password recovery URL handling)
+    ├── i18n/                     # Bangla/English language context and copy
     ├── navigation/               # RootNavigator (onboarding/recovery gate) & AppNavigator (main stack)
+    ├── theme/                    # Colors, shadows, and responsive layout breakpoints
     ├── web/                      # Browser platform adapters (dom, navigation, video, speech, storage)
+    ├── legacy/                   # Unused prototype screens kept for reference
     └── features/
         ├── admin/                # Admin login, dashboard, lesson activity & quiz editors
-        ├── auth/                 # Parent authentication screens & authService
+        ├── auth/                 # Parent authentication screens & Supabase auth adapter
         ├── donation/             # Adult-gated donation form, DB submission & history
         ├── gamification/         # XP, levels, streaks, and badge logic/store
         ├── leaderboard/          # Live & benchmark class/family leaderboard
@@ -84,7 +98,7 @@ SWE_WEB/
         ├── parent/               # Adult gate, parent dashboard, child linking & reports
         ├── progress/             # Student analytics, badges gallery & chapter completion history
         ├── settings/             # Student profile editor, recovery code, cloud sync & role logouts
-        └── student/              # Student setup, recovery flows, store & studentService
+        └── student/              # Student setup, recovery flows, store & Supabase student adapter
 ```
 
 ---
@@ -154,9 +168,26 @@ Vite loads both `VITE_*` and `EXPO_PUBLIC_*` prefixes (configured in `vite.confi
 
 ---
 
+## Frontend API Endpoints
+
+Screens, hooks, and stores call [`src/api`](src/api/) instead of talking to transport details directly. The named routes live in [`src/api/endpoints.ts`](src/api/endpoints.ts).
+
+| Area | Endpoint examples |
+| --- | --- |
+| Parent auth | `POST /api/v1/auth/parent/login`, `POST /api/v1/auth/parent/register`, `GET /api/v1/auth/parent/me` |
+| Student | `POST /api/v1/students`, `POST /api/v1/students/restore`, `PATCH /api/v1/students/me/profile` |
+| Curriculum | `GET /api/v1/curriculum/classes/:classId/subjects/:subjectId/chapters`, `GET /api/v1/curriculum/chapters/:chapterId` |
+| Progress | `POST /api/v1/progress/chapters/complete`, `GET /api/v1/progress/me`, `POST /api/v1/progress/sync` |
+| Leaderboard | `GET /api/v1/leaderboard` |
+| Donations | `GET /api/v1/donations/me`, `POST /api/v1/donations` |
+| Parent portal | `GET /api/v1/parent/children`, `POST /api/v1/parent/link-requests` |
+| Admin studio | `POST /api/v1/admin/login`, `GET /api/v1/admin/chapters`, `POST /api/v1/admin/chapters/:chapterId/activities` |
+
+If `EXPO_PUBLIC_API_BASE_URL` is set, these routes are requested from that REST backend. If it is empty, the same endpoint names are fulfilled by the existing Supabase adapters, so the current deployment keeps working.
+
 ## Supabase & Backend Architecture
 
-The web app connects directly to the shared Supabase backend defined in [`supabase/migrations/`](supabase/migrations/):
+The web app connects to the shared Supabase backend defined in [`supabase/migrations/`](supabase/migrations/) through the frontend API layer:
 
 - **Curriculum Tables**: `subjects`, `chapters`, `lesson_activities`, `quiz_questions`, and `quiz_options` (only `status = 'published'` content with at least one published activity is exposed to student views).
 - **Student & Progress Tables**: `students` and `chapter_progress` track student code, display name, class level, points, chapter completion, scores, and recovery code (`restore_student_by_recovery_code`, `recover_linked_child`, `request_parent_link_with_name`).

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  leaderboardService,
+  leaderboardApi as leaderboardService,
   type LeaderboardProfile,
   type LeaderboardResult,
-} from '../services/leaderboardService';
+} from '../../../api/leaderboardApi';
 
 export function useLeaderboard() {
   const [users, setUsers] = useState<LeaderboardProfile[]>([]);

@@ -82,6 +82,7 @@ export default function RootNavigator() {
       ) : (
         <Stack.Navigator
           key="main-app"
+          syncUrl={false}
           screenOptions={{ headerShown: false }}
         >
           <Stack.Screen

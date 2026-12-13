@@ -3,7 +3,7 @@ import { FlatList, Pressable, StyleSheet, Text, View } from '../../../web/dom';
 
 import type { ScreenProps } from '../../../navigation/routes';
 import { getSubjectById } from '../data/lessonData';
-import { useGamificationStore } from '../../gamification/store/gamificationStore';
+import { useGamificationStore } from '../../../features/gamification/store/gamificationStore';
 
 export default function ChapterListScreen({ route, navigation }: ScreenProps<'ChapterList'>) {
   const { classId, subjectId } = route.params;

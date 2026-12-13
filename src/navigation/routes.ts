@@ -6,7 +6,11 @@ export type RootStackParamList = {
     classId: number;
     subjectId: string;
   };
-  Lesson: { chapterId: string };
+  Lesson: {
+    chapterId: string;
+    classId?: number;
+    subjectId?: string;
+  };
   Leaderboard: undefined;
   Progress: undefined;
   Donation: undefined;

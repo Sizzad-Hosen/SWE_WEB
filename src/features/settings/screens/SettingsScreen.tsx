@@ -18,7 +18,7 @@ import { env } from "../../../config/env";
 import { isSupabaseConfigured } from "../../../config/supabase";
 import { useAuth } from "../../../contexts/AuthContext";
 import type { ScreenProps } from "../../../navigation/routes";
-import { adminService, type AdminUser } from "../../admin/services/adminService";
+import { adminApi as adminService, type AdminUser } from "../../../api/adminApi";
 import { useGamificationStore } from "../../gamification/store/gamificationStore";
 import { useStudentStore } from "../../student/store/studentStore";
 import { useLanguage } from "../../../i18n/LanguageContext";

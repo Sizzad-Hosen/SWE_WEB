@@ -23,7 +23,7 @@ import { useGamificationStore } from "../../gamification/store/gamificationStore
 import { useStudentStore } from "../../student/store/studentStore";
 import { type Activity } from "../data/curriculum";
 import { useCurriculumChapter } from "../hooks/useCurriculumChapter";
-import { progressService } from "../services/progressService";
+import { progressApi as progressService } from "../../../api/progressApi";
 import { useLessonSessionStore } from "../store/lessonSessionStore";
 
 import AudioStoryActivity from "../components/AudioStoryActivity";
@@ -255,6 +255,8 @@ export default function LessonPlayerScreen({
       : 16;
 
   const chapterId = route.params.chapterId;
+  const classId = route.params.classId;
+  const subjectId = route.params.subjectId;
 
   const {
     chapter,
@@ -626,6 +628,8 @@ export default function LessonPlayerScreen({
                 onPress={() =>
                   navigation.replace("Lesson", {
                     chapterId: chapter.nextChapterId!,
+                    classId,
+                    subjectId,
                   })
                 }
                 style={({ pressed }) => [

@@ -4,12 +4,12 @@ import { create } from "zustand";
 import { isSupabaseConfigured } from "../../../config/supabase";
 import { useGamificationStore } from "../../gamification/store/gamificationStore";
 import { useLessonSessionStore } from "../../learning/store/lessonSessionStore";
-import { parentService } from "../../parent/services/parentService";
-import { progressService } from "../../learning/services/progressService";
+import { parentApi as parentService } from "../../../api/parentApi";
+import { progressApi as progressService } from "../../../api/progressApi";
 import {
-  studentService,
+  studentApi as studentService,
   type StudentRow,
-} from "../services/studentService";
+} from "../../../api/studentApi";
 
 const STORAGE_KEY = "nctb_student_v2";
 

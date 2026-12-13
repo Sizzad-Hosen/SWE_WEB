@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from "../../../web/safe-area";
 
 import type { ScreenProps } from "../../../navigation/routes";
-import { adminService } from "../services/adminService";
+import { adminApi as adminService } from "../../../api/adminApi";
 import { useLanguage } from "../../../i18n/LanguageContext";
 
 export default function AdminLoginScreen({

@@ -23,10 +23,10 @@ import { env } from "../../../config/env";
 import { useAuth } from "../../../contexts/AuthContext";
 import type { ScreenProps } from "../../../navigation/routes";
 import {
-  parentService,
+  parentApi as parentService,
   type ParentChild,
   type ParentLinkRequest,
-} from "../services/parentService";
+} from "../../../api/parentApi";
 
 const statusText: Record<
   ParentLinkRequest["status"],

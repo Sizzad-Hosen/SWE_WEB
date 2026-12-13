@@ -3,7 +3,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from '../../../web/dom';
 
 import type { ScreenProps } from '../../../navigation/routes';
 import { getChapterById } from '../data/lessonData';
-import { useGamificationStore } from '../../gamification/store/gamificationStore';
+import { useGamificationStore } from '../../../features/gamification/store/gamificationStore';
 
 export default function QuizScreen({ route, navigation }: ScreenProps<'Quiz'>) {
   const { chapterId, nextChapterId } = route.params;

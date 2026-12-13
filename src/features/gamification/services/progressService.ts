@@ -1,8 +1,8 @@
-import { apiGet, apiPost } from '../../../config/api';
+import { API_ENDPOINTS, apiGet, apiPost } from "../../../api";
 import {
   type ProgressSnapshot,
   useGamificationStore,
-} from '../store/gamificationStore';
+} from "../store/gamificationStore";
 
 type SyncProgressResponse = {
   success: boolean;
@@ -30,7 +30,11 @@ export const progressService = {
       lastSyncAt: state.lastSyncAt,
     };
 
-    const result = await apiPost<SyncProgressResponse>('/progress/sync', payload, true);
+    const result = await apiPost<SyncProgressResponse>(
+      API_ENDPOINTS.progress.sync,
+      payload,
+      true,
+    );
 
     useGamificationStore.getState().setLastSyncAt(new Date().toISOString());
 
@@ -38,7 +42,10 @@ export const progressService = {
   },
 
   async downloadProgressFromBackend() {
-    const result = await apiGet<GetProgressResponse>('/progress/me', true);
+    const result = await apiGet<GetProgressResponse>(
+      API_ENDPOINTS.progress.me,
+      true,
+    );
 
     if (result.progress) {
       useGamificationStore.getState().replaceProgress(result.progress);

@@ -4,9 +4,11 @@ import { isSupabaseConfigured } from "../../../config/supabase";
 import { env } from "../../../config/env";
 import { getSubject } from "../data/curriculum";
 import {
-  getPublishedChapters,
+  curriculumApi,
   type ChapterListItem,
-} from "../services/curriculumService";
+} from "../../../api/curriculumApi";
+
+const getPublishedChapters = curriculumApi.getPublishedChapters;
 
 export type ChapterPathItem = {
   id: string;
