@@ -5,13 +5,17 @@ import {
   Pressable,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from "../../../web/dom";
 import * as Speech from "../../../web/speech";
 
 import type { ScreenProps } from "../../../navigation/routes";
 import { WebAppShell } from "../../../components/WebAppShell";
+import { useAppLayout } from "../../../theme/layout";
+import {
+  localizedSubjectTitle,
+  useLanguage,
+} from "../../../i18n/LanguageContext";
 import { useGamificationStore } from "../../gamification/store/gamificationStore";
 import { useChapterPath } from "../hooks/useChapterPath";
 
@@ -19,8 +23,9 @@ export default function ChapterPathScreen({
   navigation,
   route,
 }: ScreenProps<"ChapterPath">) {
-  const { width } = useWindowDimensions();
-  const isWide = width >= 760;
+  const { isPhone, width } = useAppLayout();
+  const { language, t, speechLang } = useLanguage();
+  const isWide = width >= 900;
 
   const { classId, subjectId } = route.params;
   const { subject, chapters, loading, error, retry, source } = useChapterPath(
@@ -42,19 +47,19 @@ export default function ChapterPathScreen({
       ? Math.min(100, Math.round((completedCount / chapters.length) * 100))
       : 0;
 
-  const subjectTitle = subject?.title_bn || subject?.title || "পাঠ";
+  const subjectTitle = localizedSubjectTitle(subject, language);
 
   const guideMessage =
     completedCount === 0
-      ? `চলো ${subjectTitle} শেখা শুরু করি। প্রথম খোলা পাঠে চাপ দাও।`
+      ? t("guideStart", { title: subjectTitle })
       : completedCount >= chapters.length && chapters.length > 0
-        ? `দারুণ! তুমি ${subjectTitle}-এর সব পাঠ শেষ করেছো।`
-        : `দারুণ এগোচ্ছো! এবার পরের খোলা পাঠে চাপ দাও।`;
+        ? t("guideDone", { title: subjectTitle })
+        : t("guideNext");
 
   const speakGuide = useCallback(() => {
     void Speech.stop();
     Speech.speak(guideMessage, {
-      language: "bn-BD",
+      language: speechLang,
       rate: 0.8,
       pitch: 1.05,
       onStart: () => setSpeaking(true),
@@ -62,7 +67,7 @@ export default function ChapterPathScreen({
       onStopped: () => setSpeaking(false),
       onError: () => setSpeaking(false),
     });
-  }, [guideMessage]);
+  }, [guideMessage, speechLang]);
 
   useEffect(() => {
     return () => {
@@ -75,14 +80,14 @@ export default function ChapterPathScreen({
       <WebAppShell
         navigation={navigation}
         active="Subjects"
-        title="বিষয় পাওয়া যায়নি"
+        title={t("subjectMissing")}
         onBack={() => navigation.goBack()}
       >
         <View style={styles.stateCard}>
           <Text style={styles.stateEmoji}>📚</Text>
-          <Text style={styles.stateTitle}>বিষয়টি পাওয়া যায়নি</Text>
+          <Text style={styles.stateTitle}>{t("subjectMissingTitle")}</Text>
           <Pressable onPress={() => navigation.goBack()} style={styles.actionBtn}>
-            <Text style={styles.actionBtnText}>বই তালিকায় ফিরি</Text>
+            <Text style={styles.actionBtnText}>{t("backToBooks")}</Text>
           </Pressable>
         </View>
       </WebAppShell>
@@ -106,9 +111,9 @@ export default function ChapterPathScreen({
         >
           <View style={styles.heroCopy}>
             <Text style={styles.eyebrow}>LEARNING PATH · CLASS {classId}</Text>
-            <Text style={styles.heroTitle}>{subjectTitle} — ধাপে ধাপে শিখি</Text>
+            <Text style={styles.heroTitle}>{t("learnStepByStep", { title: subjectTitle })}</Text>
             <Text style={styles.heroSub}>
-              প্রতিটি পাঠ শেষ করলে পরের পাঠ আনলক হবে এবং ⭐ স্টার যোগ হবে।
+              {t("pathHeroSub")}
             </Text>
 
             <View style={styles.heroActions}>
@@ -121,13 +126,17 @@ export default function ChapterPathScreen({
                 ]}
               >
                 <Text style={styles.voiceBtnText}>
-                  {speaking ? "🔊 মিমি বলছে..." : "▶ নির্দেশনা শুনি"}
+                  {speaking ? t("mimiSpeaking") : t("hearGuide")}
                 </Text>
               </Pressable>
 
               <View style={styles.progressBadge}>
                 <Text style={styles.progressBadgeText}>
-                  {completedCount}/{chapters.length} পাঠ শেষ ({progressPercent}%)
+                  {t("lessonsDone", {
+                    done: completedCount,
+                    total: chapters.length,
+                    percent: progressPercent,
+                  })}
                 </Text>
               </View>
             </View>
@@ -142,7 +151,7 @@ export default function ChapterPathScreen({
 
         <View style={styles.progressCard}>
           <View style={styles.progressTop}>
-            <Text style={styles.progressLabel}>বিষয়ভিত্তিক অগ্রগতি</Text>
+            <Text style={styles.progressLabel}>{t("subjectProgress")}</Text>
             <Text style={styles.progressPercent}>{progressPercent}%</Text>
           </View>
           <View style={styles.progressTrack}>
@@ -151,7 +160,7 @@ export default function ChapterPathScreen({
                 styles.progressFill,
                 {
                   width: `${progressPercent}%`,
-                  backgroundColor: "#6D4EC9",
+                  backgroundColor: "#4F46E5",
                 },
               ]}
             />
@@ -160,34 +169,34 @@ export default function ChapterPathScreen({
 
         {loading ? (
           <View style={styles.stateCard}>
-            <ActivityIndicator size="large" color="#6D4EC9" />
-            <Text style={styles.stateSub}>Supabase থেকে পাঠ লোড হচ্ছে...</Text>
+            <ActivityIndicator size="large" color="#4F46E5" />
+            <Text style={styles.stateSub}>{t("chaptersLoading")}</Text>
           </View>
         ) : error ? (
           <View style={styles.stateCard}>
             <Text style={styles.stateEmoji}>⚠️</Text>
-            <Text style={styles.stateTitle}>অনলাইন পাঠ লোড হয়নি</Text>
+            <Text style={styles.stateTitle}>{t("chaptersFailed")}</Text>
             <Text style={styles.stateSub}>{error}</Text>
             <Pressable onPress={retry} style={styles.actionBtn}>
-              <Text style={styles.actionBtnText}>আবার চেষ্টা করি</Text>
+              <Text style={styles.actionBtnText}>{t("tryAgain")}</Text>
             </Pressable>
           </View>
         ) : chapters.length === 0 ? (
           <View style={styles.stateCard}>
             <Text style={styles.stateEmoji}>📭</Text>
-            <Text style={styles.stateTitle}>এখনো কোনো পাঠ প্রকাশ হয়নি</Text>
+            <Text style={styles.stateTitle}>{t("noChapters")}</Text>
             <Text style={styles.stateSub}>
-              Class {classId} · {subjectTitle}-এর published chapter এখনো যোগ করা হয়নি।
+              {t("noChaptersSub", { classId, title: subjectTitle })}
             </Text>
             <Pressable onPress={retry} style={styles.actionBtn}>
-              <Text style={styles.actionBtnText}>রিফ্রেশ করুন</Text>
+              <Text style={styles.actionBtnText}>{t("refresh")}</Text>
             </Pressable>
           </View>
         ) : (
           <>
             <View style={styles.sectionHeader}>
               <Text style={styles.sectionTitle}>
-                সকল পাঠ ({chapters.length})
+                {t("allLessons", { count: chapters.length })}
               </Text>
               <Text style={styles.sourceTag}>
                 {source === "supabase" ? "☁️ Supabase Live" : "Local Curriculum"}
@@ -257,10 +266,12 @@ export default function ChapterPathScreen({
                           ]}
                         >
                           {isCompleted
-                            ? `সম্পন্ন · ⭐ ${completedInfo?.starsEarned ?? 0}`
+                            ? t("completedStars", {
+                                stars: completedInfo?.starsEarned ?? 0,
+                              })
                             : isUnlocked
-                              ? "শুরু করো"
-                              : "লক করা"}
+                              ? t("startLesson")
+                              : t("locked")}
                         </Text>
                       </View>
                     </View>
@@ -275,12 +286,12 @@ export default function ChapterPathScreen({
                     {isUnlocked ? (
                       <View style={styles.chapterFooter}>
                         <Text style={styles.startText}>
-                          {isCompleted ? "আবার অনুশীলন করো →" : "পাঠ শুরু করো →"}
+                          {isCompleted ? t("practiceAgain") : t("startThisLesson")}
                         </Text>
                       </View>
                     ) : (
                       <Text style={styles.lockHint}>
-                        আগের পাঠ শেষ করলে এটি খুলবে
+                        {t("unlockHint")}
                       </Text>
                     )}
                   </Pressable>
@@ -360,7 +371,7 @@ const styles = StyleSheet.create({
   progressBadgeText: {
     fontSize: 13,
     fontWeight: "900",
-    color: "#2F2268",
+    color: "#16182F",
   },
   mimiImg: {
     width: 130,
@@ -467,7 +478,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   chapterCardWide: {
-    width: "48.8%",
+    width: "calc(50% - 8px)" as any,
+    flexGrow: 1,
+    minWidth: 260,
   },
   chapterCompleted: {
     backgroundColor: "#F4FBF3",
@@ -495,7 +508,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   numDone: {
-    backgroundColor: "#54B948",
+    backgroundColor: "#4F46E5",
   },
   numOpen: {
     backgroundColor: "#6D4EC9",

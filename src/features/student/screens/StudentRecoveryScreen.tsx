@@ -329,14 +329,14 @@ export default function StudentRecoveryScreen({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
   flex: {
     flex: 1,
   },
   scrollContent: {
     flexGrow: 1,
-    paddingTop: 8,
+    paddingTop: 52,
     paddingBottom: 28,
   },
   shell: {

@@ -23,11 +23,12 @@ export default function RegisterScreen({
 }: ScreenProps<"Register">) {
   const { width, height } = useWindowDimensions();
 
-  const isSmallPhone = width < 360;
+  const isSmallPhone = width < 380;
   const isShortScreen = height < 760;
-  const isTablet = width >= 600;
+  const isTablet = width >= 768;
+  const isDesktop = width >= 1024;
 
-  const maxWidth = isTablet ? 540 : 480;
+  const maxWidth = isDesktop ? 640 : isTablet ? 560 : 480;
   const horizontalPadding = isSmallPhone
     ? 14
     : isTablet
@@ -586,7 +587,7 @@ export default function RegisterScreen({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   keyboard: {
@@ -596,6 +597,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: "center",
+    paddingTop: 48,
   },
 
   shell: {

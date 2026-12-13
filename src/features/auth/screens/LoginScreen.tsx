@@ -15,17 +15,19 @@ import { SafeAreaView } from "../../../web/safe-area";
 
 import { useAuth } from "../../../contexts/AuthContext";
 import type { ScreenProps } from "../../../navigation/routes";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 export default function LoginScreen({
   navigation,
 }: ScreenProps<"Login">) {
   const { width, height } = useWindowDimensions();
 
-  const isSmallPhone = width < 360;
+  const isSmallPhone = width < 380;
   const isShortScreen = height < 720;
-  const isTablet = width >= 600;
+  const isTablet = width >= 768;
+  const isDesktop = width >= 1024;
 
-  const maxWidth = isTablet ? 520 : 470;
+  const maxWidth = isDesktop ? 620 : isTablet ? 540 : 470;
   const horizontalPadding = isSmallPhone
     ? 14
     : isTablet
@@ -33,6 +35,7 @@ export default function LoginScreen({
       : 20;
 
   const { login } = useAuth();
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] =
@@ -49,8 +52,8 @@ export default function LoginScreen({
 
     if (!normalizedEmail || !password) {
       Alert.alert(
-        "তথ্য প্রয়োজন",
-        "Email এবং password লিখুন।",
+        t("needInfo"),
+        t("needInfoBody"),
       );
       return;
     }
@@ -60,8 +63,8 @@ export default function LoginScreen({
       !normalizedEmail.includes(".")
     ) {
       Alert.alert(
-        "সঠিক email লিখুন",
-        "Email address আবার পরীক্ষা করুন।",
+        t("invalidEmail"),
+        t("invalidEmailBody"),
       );
       return;
     }
@@ -79,10 +82,10 @@ export default function LoginScreen({
       );
     } catch (error) {
       Alert.alert(
-        "Login হয়নি",
+        t("loginFailed"),
         error instanceof Error
           ? error.message
-          : "আবার চেষ্টা করুন।",
+          : t("tryAgainLater"),
       );
     } finally {
       setSubmitting(false);
@@ -171,13 +174,11 @@ export default function LoginScreen({
                     styles.heroTitleTablet,
                 ]}
               >
-                সন্তানের পাশে থাকুন
+                {t("parentHero")}
               </Text>
 
               <Text style={styles.heroText}>
-                Progress, learning activity এবং
-                cloud backup দেখার জন্য Parent
-                account-এ login করুন।
+                {t("parentHeroText")}
               </Text>
             </View>
 
@@ -194,7 +195,7 @@ export default function LoginScreen({
                     WELCOME BACK
                   </Text>
                   <Text style={styles.formTitle}>
-                    Account-এ প্রবেশ করুন
+                    {t("enterAccount")}
                   </Text>
                 </View>
               </View>
@@ -240,7 +241,7 @@ export default function LoginScreen({
                   <Text
                     style={styles.forgotText}
                   >
-                    ভুলে গেছেন?
+                    {t("forgotPassword")}
                   </Text>
                 </Pressable>
               </View>
@@ -272,8 +273,8 @@ export default function LoginScreen({
                   accessibilityRole="button"
                   accessibilityLabel={
                     showPassword
-                      ? "Password লুকাই"
-                      : "Password দেখি"
+                      ? t("hidePassword")
+                      : t("showPassword")
                   }
                   disabled={submitting}
                   onPress={() =>
@@ -314,8 +315,8 @@ export default function LoginScreen({
 
                 <Text style={styles.loginText}>
                   {submitting
-                    ? "Login হচ্ছে…"
-                    : "Parent Dashboard খুলুন"}
+                    ? t("loggingIn")
+                    : t("openParentDashboard")}
                 </Text>
 
                 <Text style={styles.loginArrow}>
@@ -326,7 +327,7 @@ export default function LoginScreen({
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
                 <Text style={styles.dividerText}>
-                  নতুন Parent?
+                  {t("newParent")}
                 </Text>
                 <View style={styles.dividerLine} />
               </View>
@@ -355,7 +356,7 @@ export default function LoginScreen({
                 <Text
                   style={styles.registerText}
                 >
-                  নতুন Parent account তৈরি করুন
+                  {t("createParentAccount")}
                 </Text>
 
                 <Text
@@ -401,7 +402,7 @@ export default function LoginScreen({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   keyboard: {
@@ -411,6 +412,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: "center",
+    paddingTop: 48,
   },
 
   shell: {

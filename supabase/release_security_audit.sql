@@ -92,3 +92,5 @@ where routine_schema = 'public'
   )
   and grantee in ('anon', 'authenticated', 'PUBLIC')
 order by routine_name, grantee;
+
+

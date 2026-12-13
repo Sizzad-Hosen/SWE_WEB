@@ -21,20 +21,22 @@ import type { ScreenProps } from "../../../navigation/routes";
 import { adminService, type AdminUser } from "../../admin/services/adminService";
 import { useGamificationStore } from "../../gamification/store/gamificationStore";
 import { useStudentStore } from "../../student/store/studentStore";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 const APP_VERSION = "2.0.0";
 
-const AVATAR_OPTIONS: Array<{ key: "tiger-1" | "lion-1" | "panda-1"; emoji: string; label: string }> = [
-  { key: "tiger-1", emoji: "🐯", label: "বাঘ" },
-  { key: "lion-1", emoji: "🦁", label: "সিংহ" },
-  { key: "panda-1", emoji: "🐼", label: "পান্ডা" },
+const AVATAR_OPTIONS: Array<{ key: "tiger-1" | "lion-1" | "panda-1"; emoji: string; labelKey: string }> = [
+  { key: "tiger-1", emoji: "🐯", labelKey: "avatarTiger" },
+  { key: "lion-1", emoji: "🦁", labelKey: "avatarLion" },
+  { key: "panda-1", emoji: "🐼", labelKey: "avatarPanda" },
 ];
 
 export default function SettingsScreen({
   navigation,
 }: ScreenProps<"Settings">) {
   const { width } = useWindowDimensions();
-  const isWide = width >= 760;
+  const { t, locale } = useLanguage();
+  const isWide = width >= 900;
 
   const student = useStudentStore((state) => state.student);
   const refreshParentLink = useStudentStore((state) => state.linkParent);
@@ -91,13 +93,13 @@ export default function SettingsScreen({
         avatarKey: selectedAvatarKey,
       });
       Alert.alert(
-        "Profile Updated",
-        "শিক্ষার্থীর নাম, শ্রেণি এবং অ্যাভাটার সংরক্ষণ করা হয়েছে।",
+        t("profileUpdated"),
+        t("profileUpdatedBody"),
       );
     } catch (err) {
       Alert.alert(
-        "Update ব্যর্থ",
-        err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
+        t("updateFailed"),
+        err instanceof Error ? err.message : t("tryAgainLater"),
       );
     } finally {
       setSavingProfile(false);
@@ -115,7 +117,7 @@ export default function SettingsScreen({
           `Class: ${student.classLevel}`,
       });
     } catch {
-      Alert.alert("Copy করা যায়নি", "Student ID ও Recovery Code লিখে রাখুন।");
+      Alert.alert(t("copyFailed"), t("copyFailedBody"));
     }
   };
 
@@ -126,15 +128,13 @@ export default function SettingsScreen({
       await refreshParentLink();
       const updated = useStudentStore.getState().student;
       Alert.alert(
-        "Parent Link Status",
-        updated?.parentLinked
-          ? "এই Student profile Parent account-এর সঙ্গে যুক্ত আছে।"
-          : "এখনো কোনো Parent account যুক্ত হয়নি। Parent Dashboard থেকে Student ID দিয়ে request পাঠান।",
+        t("parentLinkStatus"),
+        updated?.parentLinked ? t("parentLinkedYes") : t("parentLinkedNo"),
       );
     } catch (err) {
       Alert.alert(
-        "Status Update হয়নি",
-        err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
+        t("statusFailed"),
+        err instanceof Error ? err.message : t("tryAgainLater"),
       );
     } finally {
       setRefreshingLink(false);
@@ -145,11 +145,11 @@ export default function SettingsScreen({
     setSyncingCloud(true);
     try {
       await syncCloudProgress();
-      Alert.alert("Sync সম্পন্ন", "Supabase cloud থেকে সর্বশেষ তথ্য আনা হয়েছে।");
+      Alert.alert(t("syncComplete"), t("syncCompleteBody"));
     } catch (err) {
       Alert.alert(
-        "Sync হয়নি",
-        err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
+        t("syncNotDone"),
+        err instanceof Error ? err.message : t("tryAgainLater"),
       );
     } finally {
       setSyncingCloud(false);
@@ -158,18 +158,18 @@ export default function SettingsScreen({
 
   const confirmStudentLogout = () => {
     const backupInfo = student?.recoveryCode
-      ? `\n\nStudent ID: ${student.studentCode}\nRecovery Code: ${student.recoveryCode}\n\nএই তথ্যগুলো সংরক্ষণ করে রাখুন যাতে পরে আবার প্রোফাইল ফিরিয়ে আনতে পারেন।`
+      ? `\n\nStudent ID: ${student.studentCode}\nRecovery Code: ${student.recoveryCode}\n\n${t("keepCodes")}`
       : student?.studentCode
         ? `\n\nStudent ID: ${student.studentCode}`
         : "";
 
     Alert.alert(
-      "Student Account থেকে Logout?",
-      `Logout করলে এই device থেকে বর্তমান শিক্ষার্থী প্রোফাইল সরে যাবে এবং আপনি নতুন Class বা অন্য Student অ্যাকাউন্টে প্রবেশ করতে পারবেন।${backupInfo}`,
+      t("studentLogoutTitle"),
+      `${t("studentLogoutBody")}${backupInfo}`,
       [
-        { text: "বাতিল", style: "cancel" },
+        { text: t("cancel"), style: "cancel" },
         {
-          text: "Logout করি",
+          text: t("confirmLogout"),
           style: "destructive",
           onPress: () => {
             void logoutStudent();
@@ -181,16 +181,16 @@ export default function SettingsScreen({
 
   const confirmParentLogout = () => {
     Alert.alert(
-      "Parent Account থেকে Logout?",
-      "Logout করলে Parent Dashboard দেখতে আবার login করতে হবে।",
+      t("parentLogoutTitle"),
+      t("parentLogoutBody"),
       [
-        { text: "না", style: "cancel" },
+        { text: t("no"), style: "cancel" },
         {
-          text: "Parent Logout",
+          text: t("parentLogout"),
           style: "destructive",
           onPress: () => {
             void logoutParent().then(() => {
-              Alert.alert("Logged out", "Parent account থেকে সফলভাবে logout হয়েছে।");
+              Alert.alert(t("loggedOut"), t("parentLoggedOutBody"));
             });
           },
         },
@@ -200,17 +200,17 @@ export default function SettingsScreen({
 
   const confirmAdminLogout = () => {
     Alert.alert(
-      "Admin Panel থেকে Logout?",
-      "Admin session বন্ধ করতে চান?",
+      t("adminLogoutTitle"),
+      t("adminLogoutBody"),
       [
-        { text: "না", style: "cancel" },
+        { text: t("no"), style: "cancel" },
         {
-          text: "Admin Logout",
+          text: t("adminLogout"),
           style: "destructive",
           onPress: () => {
             void adminService.logout().then(() => {
               setAdminUser(null);
-              Alert.alert("Logged out", "Admin session থেকে logout হয়েছে।");
+              Alert.alert(t("loggedOut"), t("adminLoggedOut"));
             });
           },
         },
@@ -232,8 +232,8 @@ export default function SettingsScreen({
       return;
     }
     Alert.alert(
-      "Account ও Data Deletion",
-      "আপনি চাইলে এই device থেকে Student Logout করে লোকাল ডেটা মুছতে পারেন, অথবা Parent Dashboard থেকে account deletion অনুরোধ পাঠাতে পারেন।",
+      t("deletionTitle"),
+      t("deletionBody"),
     );
   };
 
@@ -241,7 +241,7 @@ export default function SettingsScreen({
     <WebAppShell
       navigation={navigation}
       active="Settings"
-      title="Settings & Account"
+      title={t("settingsTitle")}
       subtitle="Profile, Cloud Sync, Logout & Controls"
       onBack={() => navigation.goBack()}
     >
@@ -268,15 +268,15 @@ export default function SettingsScreen({
                 </View>
               </View>
 
-              <Text style={styles.fieldLabel}>শিক্ষার্থীর নাম / ডাকনাম</Text>
+              <Text style={styles.fieldLabel}>{t("nicknameLabel")}</Text>
               <TextInput
                 value={nickname}
                 onChangeText={setNickname}
-                placeholder="তোমার নাম লিখো"
+                placeholder={t("nicknamePlaceholder")}
                 style={styles.input}
               />
 
-              <Text style={styles.fieldLabel}>অ্যাভাটার বেছে নাও</Text>
+              <Text style={styles.fieldLabel}>{t("pickAvatar")}</Text>
               <View style={styles.chipRow}>
                 {AVATAR_OPTIONS.map((opt) => {
                   const active = selectedAvatarKey === opt.key;
@@ -293,14 +293,14 @@ export default function SettingsScreen({
                           active && styles.choiceTextActive,
                         ]}
                       >
-                        {opt.label}
+                        {t(opt.labelKey)}
                       </Text>
                     </Pressable>
                   );
                 })}
               </View>
 
-              <Text style={styles.fieldLabel}>শ্রেণি (Class Level)</Text>
+              <Text style={styles.fieldLabel}>{t("classLevel")}</Text>
               <View style={styles.chipRow}>
                 {[1, 2, 3].map((lvl) => {
                   const active = selectedClass === lvl;
@@ -333,7 +333,7 @@ export default function SettingsScreen({
                 ]}
               >
                 <Text style={styles.primaryBtnText}>
-                  {savingProfile ? "সংরক্ষণ হচ্ছে..." : "প্রোফাইল সংরক্ষণ করুন ✓"}
+                  {savingProfile ? t("saving") : t("saveProfile")}
                 </Text>
               </Pressable>
             </View>
@@ -342,7 +342,7 @@ export default function SettingsScreen({
             {student ? (
               <View style={styles.card}>
                 <Text style={styles.eyebrow}>BACKUP & PARENT LINKING</Text>
-                <Text style={styles.cardTitle}>Student ID ও Recovery তথ্য</Text>
+                <Text style={styles.cardTitle}>{t("recoveryInfo")}</Text>
 
                 <View style={styles.credBox}>
                   <View style={styles.credRow}>
@@ -364,7 +364,7 @@ export default function SettingsScreen({
                           style={styles.smallBtn}
                         >
                           <Text style={styles.smallBtnText}>
-                            {showRecoveryCode ? "লুকাও" : "দেখো"}
+                            {showRecoveryCode ? t("hide") : t("show")}
                           </Text>
                         </Pressable>
                       </View>
@@ -385,7 +385,7 @@ export default function SettingsScreen({
                     style={styles.secondaryBtn}
                   >
                     <Text style={styles.secondaryBtnText}>
-                      {refreshingLink ? "চেক হচ্ছে..." : "↻ Link Status"}
+                      {refreshingLink ? t("checking") : "↻ Link Status"}
                     </Text>
                   </Pressable>
                 </View>
@@ -397,7 +397,7 @@ export default function SettingsScreen({
           <View style={styles.col}>
             <View style={styles.card}>
               <Text style={styles.eyebrow}>ACCOUNT & SESSION CONTROL</Text>
-              <Text style={styles.cardTitle}>Logout ও Portal Access</Text>
+              <Text style={styles.cardTitle}>{t("logoutPortal")}</Text>
 
               {/* Student Logout */}
               <View style={styles.sessionBox}>
@@ -406,7 +406,7 @@ export default function SettingsScreen({
                   <Text style={styles.sessionSub}>
                     {student
                       ? `${student.studentCode} · Class ${student.classLevel}`
-                      : "কোনো student profile চালু নেই"}
+                      : t("noStudentSession")}
                   </Text>
                 </View>
                 {student ? (
@@ -426,7 +426,7 @@ export default function SettingsScreen({
                   <Text style={styles.sessionSub}>
                     {parentLoggedIn
                       ? `${parentUser?.name} (${parentUser?.email})`
-                      : "Logged out — child progress ও donations দেখতে login করুন"}
+                      : t("parentLoggedOut")}
                   </Text>
                 </View>
                 <View style={styles.sessionBtns}>
@@ -487,7 +487,7 @@ export default function SettingsScreen({
             {/* Cloud & Safety */}
             <View style={styles.card}>
               <Text style={styles.eyebrow}>CLOUD & SAFETY</Text>
-              <Text style={styles.cardTitle}>Backend Sync ও নিরাপত্তা</Text>
+              <Text style={styles.cardTitle}>{t("cloudSafety")}</Text>
 
               <View style={styles.pillGrid}>
                 <InfoTile label="Version" value={APP_VERSION} />
@@ -503,7 +503,9 @@ export default function SettingsScreen({
 
               {lastSyncAt ? (
                 <Text style={styles.syncNote}>
-                  সর্বশেষ Cloud Sync: {new Date(lastSyncAt).toLocaleString("bn-BD")}
+                  {t("lastCloudSync", {
+                    time: new Date(lastSyncAt).toLocaleString(locale),
+                  })}
                 </Text>
               ) : null}
 
@@ -513,18 +515,18 @@ export default function SettingsScreen({
                 style={styles.secondaryBtn}
               >
                 <Text style={styles.secondaryBtnText}>
-                  {syncingCloud ? "Sync হচ্ছে..." : "☁️ Supabase থেকে Progress Sync করুন"}
+                  {syncingCloud ? t("syncing") : t("syncFromCloud")}
                 </Text>
               </Pressable>
 
               <View style={styles.menuList}>
                 <Pressable onPress={openPrivacy} style={styles.menuRow}>
-                  <Text style={styles.menuText}>🛡️ Privacy Policy ও শিশু নিরাপত্তা</Text>
+                  <Text style={styles.menuText}>{t("privacyMenu")}</Text>
                   <Text style={styles.menuArrow}>›</Text>
                 </Pressable>
                 <Pressable onPress={openDeletion} style={styles.menuRow}>
                   <Text style={[styles.menuText, { color: "#B91C1C" }]}>
-                    🗑️ Account ও Data Deletion
+                    {t("deletionMenu")}
                   </Text>
                   <Text style={styles.menuArrow}>›</Text>
                 </Pressable>
@@ -532,7 +534,7 @@ export default function SettingsScreen({
                   onPress={() => navigation.navigate("Donation")}
                   style={styles.menuRow}
                 >
-                  <Text style={styles.menuText}>❤️ সহযোগিতা করুন (Support)</Text>
+                  <Text style={styles.menuText}>{t("supportMenu")}</Text>
                   <Text style={styles.menuArrow}>›</Text>
                 </Pressable>
               </View>
@@ -548,20 +550,17 @@ export default function SettingsScreen({
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
-            <Text style={styles.modalTitle}>🛡️ শিশু নিরাপত্তা ও গোপনীয়তা নীতি</Text>
+            <Text style={styles.modalTitle}>{t("privacyTitle")}</Text>
             <ScrollView style={{ maxHeight: 320 }}>
               <Text style={styles.modalBody}>
-                • NCTB Kids সম্পূর্ণ বিজ্ঞাপনমুক্ত (Ad-Free) ও শিশুবান্ধব শেখার প্ল্যাটফর্ম।{"\n\n"}
-                • শিক্ষার্থীরা ব্যক্তিগত ইমেইল বা ফোন নম্বর ছাড়াই নিরাপদে শিখতে পারে; শুধু Student ID এবং Recovery Code তৈরি হয়।{"\n\n"}
-                • Parent linking-এর জন্য শিক্ষার্থীর স্পষ্ট সম্মতি ("Allow Parent") প্রয়োজন হয়।{"\n\n"}
-                • শেখার অগ্রগতি ও কুইজের ফলাফল Supabase-এ Row Level Security (RLS) দ্বারা সুরক্ষিত থাকে।
+                {t("privacyBody")}
               </Text>
             </ScrollView>
             <Pressable
               onPress={() => setPrivacyModalOpen(false)}
               style={styles.primaryBtn}
             >
-              <Text style={styles.primaryBtnText}>বুঝেছি ✓</Text>
+              <Text style={styles.primaryBtnText}>{t("gotIt")}</Text>
             </Pressable>
           </View>
         </View>

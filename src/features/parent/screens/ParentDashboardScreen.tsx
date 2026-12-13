@@ -85,10 +85,10 @@ export default function ParentDashboardScreen({
   navigation,
 }: ScreenProps<"ParentDashboard">) {
   const { width } = useWindowDimensions();
-  const isSmallPhone = width < 360;
-  const isTablet = width >= 700;
+  const isSmallPhone = width < 380;
+  const isTablet = width >= 900;
 
-  const maxWidth = isTablet ? 980 : 720;
+  const maxWidth = isTablet ? 1120 : 720;
   const horizontalPadding = isSmallPhone
     ? 12
     : isTablet
@@ -1280,16 +1280,16 @@ function ProgressBar({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   page: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   scrollContent: {
-    paddingTop: 7,
+    paddingTop: 52,
     paddingBottom: 34,
   },
 

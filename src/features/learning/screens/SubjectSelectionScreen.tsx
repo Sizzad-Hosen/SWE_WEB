@@ -6,13 +6,17 @@ import {
   Share,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from "../../../web/dom";
 import * as Speech from "../../../web/speech";
 
 import type { ScreenProps } from "../../../navigation/routes";
 import { WebAppShell } from "../../../components/WebAppShell";
+import { useAppLayout } from "../../../theme/layout";
+import {
+  localizedSubjectTitle,
+  useLanguage,
+} from "../../../i18n/LanguageContext";
 import { env } from "../../../config/env";
 import { isSupabaseConfigured } from "../../../config/supabase";
 import { useGamificationStore } from "../../gamification/store/gamificationStore";
@@ -41,8 +45,9 @@ function getSubjectVisual(id: string): SubjectVisual {
 export default function SubjectSelectionScreen({
   navigation,
 }: ScreenProps<"Subjects">) {
-  const { width } = useWindowDimensions();
-  const isWide = width >= 760;
+  const { isPhone, isDesktop, isCompact } = useAppLayout();
+  const { language, t, speechLang } = useLanguage();
+  const isWide = isDesktop || !isPhone;
 
   const student = useStudentStore((state) => state.student);
   const refreshParentLink = useStudentStore((state) => state.linkParent);
@@ -89,14 +94,14 @@ export default function SubjectSelectionScreen({
   const nickname =
     student?.nickname && student.nickname.trim() && student.nickname !== "তুমি"
       ? student.nickname
-      : "বন্ধু";
+      : t("friend");
 
-  const guideMessage = `হ্যালো ${nickname}! আজ তুমি কোন বিষয় শিখতে চাও? নিচের একটি বই বেছে নাও।`;
+  const guideMessage = t("guideSubjects", { name: nickname });
 
   const speakGuide = useCallback(() => {
     void Speech.stop();
     Speech.speak(guideMessage, {
-      language: "bn-BD",
+      language: speechLang,
       rate: 0.8,
       pitch: 1.05,
       onStart: () => setSpeaking(true),
@@ -104,7 +109,7 @@ export default function SubjectSelectionScreen({
       onStopped: () => setSpeaking(false),
       onError: () => setSpeaking(false),
     });
-  }, [guideMessage]);
+  }, [guideMessage, speechLang]);
 
   useEffect(() => {
     return () => {
@@ -133,7 +138,7 @@ export default function SubjectSelectionScreen({
     >
       <View style={styles.layout}>
         {/* Hero Welcome Banner */}
-        <View style={styles.hero}>
+        <View style={[styles.hero, isPhone && styles.heroPhone]}>
           <View style={styles.heroCopy}>
             <View style={styles.pillRow}>
               <View style={styles.classBadge}>
@@ -141,15 +146,15 @@ export default function SubjectSelectionScreen({
               </View>
               <View style={styles.cloudBadge}>
                 <Text style={styles.cloudBadgeText}>
-                  {isSupabaseConfigured ? "☁️ Cloud Sync Active" : "📱 Local Mode"}
+                  {isSupabaseConfigured ? t("cloudActive") : t("localMode")}
                 </Text>
               </View>
             </View>
 
-            <Text style={styles.hello}>হ্যালো, {nickname}! 👋</Text>
-            <Text style={styles.heroTitle}>আজ কোন বিষয় শিখবে?</Text>
+            <Text style={styles.hello}>{t("helloName", { name: nickname })}</Text>
+            <Text style={[styles.heroTitle, isPhone && styles.heroTitlePhone]}>{t("pickSubject")}</Text>
             <Text style={styles.heroDesc}>
-              পাঠ্যবই, অডিও গল্প, খেলা আর কুইজের মাধ্যমে ধাপে ধাপে শেখো।
+              {t("heroDesc")}
             </Text>
 
             <View style={styles.heroActions}>
@@ -162,7 +167,7 @@ export default function SubjectSelectionScreen({
                 ]}
               >
                 <Text style={styles.voiceBtnText}>
-                  {speaking ? "🔊 মিমি বলছে..." : "▶ মিমির কথা শুনি"}
+                  {speaking ? t("mimiSpeaking") : t("hearMimi")}
                 </Text>
               </Pressable>
 
@@ -170,15 +175,15 @@ export default function SubjectSelectionScreen({
                 onPress={() => navigation.navigate("Progress")}
                 style={({ pressed }) => [styles.progressBtn, pressed && styles.pressed]}
               >
-                <Text style={styles.progressBtnText}>📊 আমার অগ্রগতি</Text>
+                <Text style={styles.progressBtnText}>{t("myProgress")}</Text>
               </Pressable>
             </View>
           </View>
 
-          <View style={styles.mimiBox}>
+          <View style={[styles.mimiBox, isPhone && styles.mimiBoxPhone, isCompact && styles.mimiBoxCompact]}>
             <Image
               source="/characters/mimi/waving.png"
-              style={styles.mimiImg}
+              style={[styles.mimiImg, isPhone && styles.mimiImgPhone]}
               resizeMode="contain"
             />
           </View>
@@ -198,40 +203,42 @@ export default function SubjectSelectionScreen({
                 </Text>
                 <Text style={styles.idSub}>
                   {student.parentLinked
-                    ? "✓ Parent account যুক্ত আছে"
-                    : "Parent Dashboard-এ যুক্ত করতে এই ID দিন"}
+                    ? t("parentLinked")
+                    : t("parentLinkHint")}
                 </Text>
               </View>
               <Pressable
                 onPress={copyStudentId}
                 style={({ pressed }) => [styles.copyBtn, pressed && styles.pressed]}
               >
-                <Text style={styles.copyBtnText}>Copy ID</Text>
+                <Text style={styles.copyBtnText}>{t("copyId")}</Text>
               </Pressable>
             </View>
           ) : null}
 
           <View style={styles.goalCard}>
             <View style={styles.goalTop}>
-              <Text style={styles.goalTitle}>🎯 আজকের শেখার লক্ষ্য</Text>
-              <Text style={styles.goalValue}>{dailyCompleted}/5 পাঠ</Text>
+              <Text style={styles.goalTitle}>{t("dailyGoal")}</Text>
+              <Text style={styles.goalValue}>
+                {dailyCompleted}/5 {language === "bn" ? "পাঠ" : "lessons"}
+              </Text>
             </View>
             <View style={styles.goalTrack}>
               <View style={[styles.goalFill, { width: `${dailyProgress}%` }]} />
             </View>
             <Text style={styles.goalSub}>
-              মোট {completedCount}টি পাঠ সম্পন্ন · ⭐ {stars} স্টার অর্জিত
+              {t("totalLessonsStars", { count: completedCount, stars })}
             </Text>
           </View>
         </View>
 
         {/* Subjects Section */}
         <View style={styles.sectionHeader}>
-          <Text style={styles.sectionTitle}>আমার বইগুলো (Subjects)</Text>
-          <Text style={styles.sectionSub}>শুরু করতে যেকোনো একটি বই বেছে নাও</Text>
+          <Text style={styles.sectionTitle}>{t("myBooks")}</Text>
+          <Text style={styles.sectionSub}>{t("pickBook")}</Text>
         </View>
 
-        <View style={[styles.subjectGrid, !isWide && styles.subjectGridStack]}>
+        <View style={[styles.subjectGrid, isPhone && styles.subjectGridStack]}>
           {subjects.map((subject) => {
             const visual = getSubjectVisual(subject.id);
             const count = chapterCounts[subject.id];
@@ -241,7 +248,7 @@ export default function SubjectSelectionScreen({
               <Pressable
                 key={subject.id}
                 accessibilityRole="button"
-                accessibilityLabel={subject.title_bn}
+                accessibilityLabel={localizedSubjectTitle(subject, language)}
                 onPress={() =>
                   navigation.navigate("ChapterPath", {
                     classId,
@@ -272,14 +279,14 @@ export default function SubjectSelectionScreen({
                     <Text style={[styles.countPillText, { color: visual.accent }]}>
                       {hasCount
                         ? count > 0
-                          ? `${count}টি পাঠ`
-                          : "শীঘ্রই আসছে"
-                        : "লোড হচ্ছে..."}
+                          ? t("chapterCount", { count })
+                          : t("comingSoon")
+                        : t("loading")}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={styles.subjectTitle}>{subject.title_bn}</Text>
+                <Text style={styles.subjectTitle}>{localizedSubjectTitle(subject, language)}</Text>
                 <Text style={styles.subjectSubtitle}>{subject.subtitle}</Text>
 
                 <View
@@ -288,7 +295,7 @@ export default function SubjectSelectionScreen({
                     { backgroundColor: visual.accent },
                   ]}
                 >
-                  <Text style={styles.subjectCtaText}>পাঠ খুলুন →</Text>
+                  <Text style={styles.subjectCtaText}>{t("openLessons")}</Text>
                 </View>
               </Pressable>
             );
@@ -303,8 +310,8 @@ export default function SubjectSelectionScreen({
           >
             <Text style={styles.quickIcon}>🏆</Text>
             <View style={styles.quickCopy}>
-              <Text style={styles.quickTitle}>সেরাদের তালিকা</Text>
-              <Text style={styles.quickSub}>র‍্যাংকিং ও স্টার দেখো</Text>
+              <Text style={styles.quickTitle}>{t("ranksTitle")}</Text>
+              <Text style={styles.quickSub}>{t("ranksSub")}</Text>
             </View>
             <Text style={styles.quickArrow}>›</Text>
           </Pressable>
@@ -317,8 +324,8 @@ export default function SubjectSelectionScreen({
           >
             <Text style={styles.quickIcon}>👪</Text>
             <View style={styles.quickCopy}>
-              <Text style={styles.quickTitle}>Parent & Admin Portal</Text>
-              <Text style={styles.quickSub}>অভিভাবক ও কনটেন্ট প্যানেল</Text>
+              <Text style={styles.quickTitle}>{t("parentAdminTitle")}</Text>
+              <Text style={styles.quickSub}>{t("parentAdminSub")}</Text>
             </View>
             <Text style={styles.quickArrow}>›</Text>
           </Pressable>
@@ -329,8 +336,8 @@ export default function SubjectSelectionScreen({
           >
             <Text style={styles.quickIcon}>⚙️</Text>
             <View style={styles.quickCopy}>
-              <Text style={styles.quickTitle}>Profile & Logout</Text>
-              <Text style={styles.quickSub}>প্রোফাইল সম্পাদনা ও লগআউট</Text>
+              <Text style={styles.quickTitle}>{t("profileLogout")}</Text>
+              <Text style={styles.quickSub}>{t("profileLogoutSub")}</Text>
             </View>
             <Text style={styles.quickArrow}>›</Text>
           </Pressable>
@@ -359,13 +366,19 @@ const styles = StyleSheet.create({
     gap: 18,
     padding: 26,
     borderRadius: 28,
-    backgroundColor: "#D9CCFB",
+    backgroundColor: "#D8F3EF",
     borderWidth: 1,
-    borderColor: "#C5B4F6",
+    borderColor: "#B7E4DC",
+    overflow: "hidden",
+  },
+  heroPhone: {
+    padding: 16,
+    borderRadius: 22,
+    gap: 12,
   },
   heroCopy: {
     flex: 1,
-    minWidth: 260,
+    minWidth: 0,
     gap: 8,
   },
   pillRow: {
@@ -404,8 +417,12 @@ const styles = StyleSheet.create({
   heroTitle: {
     fontSize: 32,
     fontWeight: "900",
-    color: "#181322",
+    color: "#16182F",
     lineHeight: 40,
+  },
+  heroTitlePhone: {
+    fontSize: 24,
+    lineHeight: 30,
   },
   heroDesc: {
     fontSize: 15,
@@ -437,7 +454,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderRadius: 16,
-    backgroundColor: "#5D3EB3",
+    backgroundColor: "#4F46E5",
   },
   progressBtnText: {
     fontSize: 14,
@@ -448,13 +465,29 @@ const styles = StyleSheet.create({
     width: 170,
     height: 170,
     borderRadius: 85,
-    backgroundColor: "rgba(255,255,255,0.45)",
+    backgroundColor: "rgba(255,255,255,0.55)",
     alignItems: "center",
     justifyContent: "center",
+    animation: "nctb-float 4.5s ease-in-out infinite" as any,
+  },
+  mimiBoxPhone: {
+    width: 112,
+    height: 112,
+    borderRadius: 56,
+    alignSelf: "center",
+  },
+  mimiBoxCompact: {
+    width: 92,
+    height: 92,
+    borderRadius: 46,
   },
   mimiImg: {
     width: 155,
     height: 155,
+  },
+  mimiImgPhone: {
+    width: 98,
+    height: 98,
   },
   infoRow: {
     flexDirection: "row",
@@ -551,7 +584,7 @@ const styles = StyleSheet.create({
   goalFill: {
     height: "100%",
     borderRadius: 5,
-    backgroundColor: "#54B948",
+    backgroundColor: "#4F46E5",
   },
   goalSub: {
     fontSize: 12,

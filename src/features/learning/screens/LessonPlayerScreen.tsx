@@ -42,12 +42,15 @@ import AnimatedStoryActivity from "../components/AnimatedStoryActivity";
 import QuizBattleActivity from "../components/QuizBattleActivity";
 import PuzzleActivity from "../components/PuzzleActivity";
 import { TextbookActivity } from "../components/TextbookActivity";
+import { useLanguage } from "../../../i18n/LanguageContext";
+import type { AppLanguage } from "../../../i18n/translations";
+import { translate } from "../../../i18n/translations";
 
-async function speakBangla(text: string) {
+async function speakBangla(text: string, language: "bn-BD" | "en-US" = "bn-BD") {
   await Speech.stop();
 
   Speech.speak(text, {
-    language: "bn-BD",
+    language,
     rate: 0.78,
     pitch: 1.03,
   });
@@ -104,124 +107,125 @@ function calculateQuizScore(
   return Math.round(total / quizzes.length);
 }
 
-function getActivityMeta(activity: Activity) {
+function getActivityMeta(activity: Activity, language: AppLanguage) {
+  const label = (key: string) => translate(language, key);
   switch (activity.type) {
     case "intro":
       return {
         icon: "👋",
-        label: "শুরু করি",
+        label: label("startLesson"),
         instruction: activity.title,
       };
 
     case "snippet":
       return {
         icon: "📖",
-        label: "গল্প",
+        label: label("activitySnippet"),
         instruction: activity.title,
       };
 
     case "audio_story":
       return {
         icon: "🎧",
-        label: "শুনে শিখি",
+        label: label("activityAudio"),
         instruction: activity.text,
       };
 
     case "image_lesson":
       return {
         icon: "🖼️",
-        label: "ছবি দেখে শিখি",
+        label: label("activityImage"),
         instruction: activity.instruction,
       };
 
     case "video":
       return {
         icon: "▶️",
-        label: "ভিডিও",
+        label: label("activityVideo"),
         instruction: activity.title,
       };
 
     case "letter":
       return {
         icon: "🔤",
-        label: "অক্ষর",
+        label: label("activityLetter"),
         instruction: `${activity.letter}। ${activity.sound}`,
       };
 
     case "word_build":
       return {
         icon: "🧩",
-        label: "শব্দ বানাই",
+        label: label("activityWord"),
         instruction: activity.prompt,
       };
 
     case "tap":
       return {
         icon: "👆",
-        label: "চাপ দিয়ে শিখি",
+        label: label("activityTap"),
         instruction: activity.prompt,
       };
 
     case "flashcard":
       return {
         icon: "🃏",
-        label: "কার্ড",
+        label: label("activityCard"),
         instruction: activity.prompt,
       };
 
     case "voice":
       return {
         icon: "🎤",
-        label: "বলে শিখি",
+        label: label("activityVoice"),
         instruction: activity.prompt,
       };
 
     case "matching":
       return {
         icon: "🔗",
-        label: "মিল খুঁজি",
+        label: label("activityMatch"),
         instruction: activity.prompt,
       };
 
     case "picture_choice":
       return {
         icon: "🔍",
-        label: "ছবি চিনি",
+        label: label("activityPicture"),
         instruction: activity.question,
       };
 
     case "drag_game":
       return {
         icon: "🎯",
-        label: "খেলা",
+        label: label("activityGame"),
         instruction: activity.prompt,
       };
     case "puzzle":
       return {
         icon: "🧩",
-        label: "ধাঁধা সমাধান",
+        label: label("activityPuzzle"),
         instruction: activity.prompt || activity.title,
       };
 
     case "choice":
       return {
         icon: "❓",
-        label: "প্রশ্ন",
+        label: label("activityQuestion"),
         instruction: activity.prompt,
       };
 
     case "quiz":
       return {
         icon: "🏆",
-        label: "কুইজ",
+        label: label("activityQuiz"),
         instruction: activity.question,
       };
 
     default:
       return {
         icon: "⭐",
-        label: "শেখার কাজ",
-        instruction: "চলো কাজটি শেষ করি।",
+        label: label("activityDefault"),
+        instruction: label("activityDefaultHint"),
       };
   }
 }
@@ -231,12 +235,14 @@ export default function LessonPlayerScreen({
   route,
 }: ScreenProps<"Lesson">) {
   const { width, height } = useWindowDimensions();
+  const { language, t, speechLang } = useLanguage();
 
-  const isSmallPhone = width < 360;
+  const isSmallPhone = width < 380;
   const isShortScreen = height < 760;
-  const isTablet = width >= 600;
+  const isTablet = width >= 768;
+  const isDesktop = width >= 1024;
 
-  const maxWidth = isTablet ? 820 : 620;
+  const maxWidth = isDesktop ? 980 : isTablet ? 860 : "100%";
   const horizontalPadding = isSmallPhone
     ? 10
     : isTablet
@@ -336,13 +342,13 @@ export default function LessonPlayerScreen({
   const activityMeta = useMemo(
     () =>
       activity
-        ? getActivityMeta(activity)
+        ? getActivityMeta(activity, language)
         : {
             icon: "⭐",
-            label: "শেখার কাজ",
+            label: t("activityDefault"),
             instruction: "",
           },
-    [activity],
+    [activity, language, t],
   );
 
   const moveToStep = (nextStep: number) => {
@@ -415,7 +421,10 @@ export default function LessonPlayerScreen({
     clearSession(chapterId);
 
     void speakBangla(
-      `দারুণ করেছ! তুমি ${stars}টি তারা পেয়েছ।`,
+      language === "en"
+        ? `Great job! You earned ${stars} stars.`
+        : `দারুণ করেছ! তুমি ${stars}টি তারা পেয়েছ।`,
+      speechLang,
     );
   };
 
@@ -456,14 +465,14 @@ export default function LessonPlayerScreen({
           <View style={styles.loadingCircle}>
             <ActivityIndicator
               size="large"
-              color="#7653BD"
+              color="#4F46E5"
             />
           </View>
           <Text style={styles.centerTitle}>
-            পাঠ লোড হচ্ছে...
+            {t("chaptersLoading")}
           </Text>
           <Text style={styles.centerHelper}>
-            একটু অপেক্ষা করো বন্ধু
+            {t("waitFriend")}
           </Text>
         </View>
       </SafeAreaView>
@@ -476,7 +485,7 @@ export default function LessonPlayerScreen({
         <View style={styles.centerState}>
           <Text style={styles.centerEmoji}>⚠️</Text>
           <Text style={styles.centerTitle}>
-            পাঠটি লোড করা যায়নি
+            {t("lessonLoadFailed")}
           </Text>
           <Text style={styles.centerHelper}>
             {error}
@@ -490,7 +499,7 @@ export default function LessonPlayerScreen({
             ]}
           >
             <Text style={styles.primaryButtonText}>
-              আবার চেষ্টা করি
+              {t("tryAgain")}
             </Text>
           </Pressable>
         </View>
@@ -504,7 +513,7 @@ export default function LessonPlayerScreen({
         <View style={styles.centerState}>
           <Text style={styles.centerEmoji}>📭</Text>
           <Text style={styles.centerTitle}>
-            কোনো activity পাওয়া যায়নি
+            {t("noActivity")}
           </Text>
 
           <Pressable
@@ -515,7 +524,7 @@ export default function LessonPlayerScreen({
             ]}
           >
             <Text style={styles.primaryButtonText}>
-              Chapter list-এ ফিরি
+              {t("backToChapters")}
             </Text>
           </Pressable>
         </View>
@@ -574,11 +583,11 @@ export default function LessonPlayerScreen({
                 isTablet && styles.rewardTitleTablet,
               ]}
             >
-              দারুণ করেছ!
+              {t("greatJob")}
             </Text>
 
             <Text style={styles.rewardSubtitle}>
-              তুমি এই পাঠটি শেষ করেছ
+              {t("lessonFinished")}
             </Text>
 
             <Text
@@ -621,13 +630,13 @@ export default function LessonPlayerScreen({
                 }
                 style={({ pressed }) => [
                   styles.rewardButton,
-                  { backgroundColor: "#54B948", marginBottom: 10 },
+                  { backgroundColor: "#4F46E5", marginBottom: 10 },
                   pressed && styles.pressed,
                 ]}
               >
                 <Text style={styles.rewardButtonIcon}>🚀</Text>
                 <Text style={styles.rewardButtonText}>
-                  পরের পাঠ শুরু করি
+                  {t("nextLesson")}
                 </Text>
                 <Text style={styles.rewardButtonArrow}>→</Text>
               </Pressable>
@@ -644,7 +653,7 @@ export default function LessonPlayerScreen({
                 📚
               </Text>
               <Text style={styles.rewardButtonText}>
-                Chapter list-এ ফিরি
+                {t("backToChapters")}
               </Text>
               <Text style={styles.rewardButtonArrow}>
                 ›
@@ -676,7 +685,7 @@ export default function LessonPlayerScreen({
             <View style={styles.header}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="পাঠ থেকে বের হই"
+                accessibilityLabel={t("exitLesson")}
                 onPress={() => navigation.goBack()}
                 style={({ pressed }) => [
                   styles.closeButton,
@@ -696,8 +705,10 @@ export default function LessonPlayerScreen({
                   {chapter.title}
                 </Text>
                 <Text style={styles.stepText}>
-                  ধাপ {step + 1} /{" "}
-                  {chapter.activities.length}
+                  {t("stepOf", {
+                    step: step + 1,
+                    total: chapter.activities.length,
+                  })}
                 </Text>
               </View>
 
@@ -718,8 +729,8 @@ export default function LessonPlayerScreen({
                   ]}
                 >
                   {activityComplete
-                    ? "✓ সম্পন্ন"
-                    : "কাজ চলছে"}
+                    ? t("done")
+                    : t("inProgress")}
                 </Text>
               </View>
             </View>
@@ -761,8 +772,8 @@ export default function LessonPlayerScreen({
                 minHeight: isTablet
                   ? 560
                   : isShortScreen
-                    ? 390
-                    : 470,
+                    ? 320
+                    : 420,
               },
             ]}
           >
@@ -786,10 +797,11 @@ export default function LessonPlayerScreen({
 
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="নির্দেশনা শুনি"
+                accessibilityLabel={t("hearGuide")}
                 onPress={() =>
                   void speakBangla(
                     activityMeta.instruction,
+                    speechLang,
                   )
                 }
                 style={({ pressed }) => [
@@ -800,7 +812,7 @@ export default function LessonPlayerScreen({
                 <Text style={styles.listenIcon}>🔊</Text>
                 {!isSmallPhone ? (
                   <Text style={styles.listenText}>
-                    শুনি
+                    {t("listen")}
                   </Text>
                 ) : null}
               </Pressable>
@@ -866,7 +878,7 @@ export default function LessonPlayerScreen({
             >
               <Text style={styles.backButtonIcon}>‹</Text>
               <Text style={styles.backButtonText}>
-                আগে
+                {t("previous")}
               </Text>
             </Pressable>
 
@@ -888,8 +900,8 @@ export default function LessonPlayerScreen({
               <Text style={styles.nextButtonText}>
                 {step ===
                 chapter.activities.length - 1
-                  ? "শেষ করি"
-                  : "পরেরটি"}
+                  ? t("finish")
+                  : t("next")}
               </Text>
 
               <View style={styles.nextArrowCircle}>
@@ -1307,18 +1319,18 @@ function QuestionActivity({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   page: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   topShell: {
-    paddingTop: 5,
+    paddingTop: 48,
     paddingBottom: 9,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   topInner: {
@@ -1511,7 +1523,7 @@ const styles = StyleSheet.create({
   actionShell: {
     paddingTop: 8,
     paddingBottom: 7,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   actions: {
@@ -1587,7 +1599,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     borderRadius: 22,
-    backgroundColor: "#C98BFF",
+    backgroundColor: "#F97316",
   },
 
   nextArrow: {
@@ -1606,7 +1618,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 24,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   loadingCircle: {
@@ -1658,7 +1670,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     paddingVertical: 18,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   rewardCard: {

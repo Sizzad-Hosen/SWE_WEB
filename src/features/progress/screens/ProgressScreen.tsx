@@ -23,33 +23,38 @@ import {
 } from "../../learning/services/curriculumService";
 import { ParentLinkRequestModal } from "../../parent/components/ParentLinkRequestModal";
 import { useStudentStore } from "../../student/store/studentStore";
-
-const BADGE_CATALOG: Record<
-  string,
-  { icon: string; title: string; desc: string }
-> = {
-  first_chapter: {
-    icon: "🌱",
-    title: "প্রথম পদক্ষেপ",
-    desc: "প্রথম পাঠ সফলভাবে সম্পন্ন করেছ",
-  },
-  star_collector_100: {
-    icon: "🌟",
-    title: "১০০ স্টার সংগ্রাহক",
-    desc: "মোট ১০০টি স্টার অর্জন করেছ",
-  },
-  identity_expert: {
-    icon: "🏅",
-    title: "পরিচয় বিশেষজ্ঞ",
-    desc: "‘আমার পরিচয়’ পাঠটি শেষ করেছ",
-  },
-};
+import {
+  localizedSubjectTitle,
+  useLanguage,
+} from "../../../i18n/LanguageContext";
 
 export default function ProgressScreen({
   navigation,
 }: ScreenProps<"Progress">) {
   const { width } = useWindowDimensions();
-  const isWide = width >= 760;
+  const { language, t, speechLang, locale } = useLanguage();
+  const isWide = width >= 900;
+
+  const BADGE_CATALOG: Record<
+    string,
+    { icon: string; title: string; desc: string }
+  > = {
+    first_chapter: {
+      icon: "🌱",
+      title: t("badgeFirst"),
+      desc: t("badgeFirstDesc"),
+    },
+    star_collector_100: {
+      icon: "🌟",
+      title: t("badgeStars"),
+      desc: t("badgeStarsDesc"),
+    },
+    identity_expert: {
+      icon: "🏅",
+      title: t("badgeIdentity"),
+      desc: t("badgeIdentityDesc"),
+    },
+  };
 
   const student = useStudentStore((state) => state.student);
   const refreshParentLink = useStudentStore((state) => state.linkParent);
@@ -141,18 +146,21 @@ export default function ProgressScreen({
       if (env.USE_REMOTE_CURRICULUM) {
         for (const ch of remoteChaptersBySubject?.[subject.id] ?? []) {
           map.set(ch.id, {
-            title: ch.title_bn,
-            subjectName: subject.title_bn,
+            title: language === "en" ? ch.title_en || ch.title_bn : ch.title_bn,
+            subjectName: localizedSubjectTitle(subject, language),
           });
         }
       } else {
         for (const ch of subject.chapters) {
-          map.set(ch.id, { title: ch.title, subjectName: subject.title_bn });
+          map.set(ch.id, {
+            title: ch.title,
+            subjectName: localizedSubjectTitle(subject, language),
+          });
         }
       }
     }
     return map;
-  }, [remoteChaptersBySubject, subjects]);
+  }, [language, remoteChaptersBySubject, subjects]);
 
   const subjectProgress = useMemo(
     () =>
@@ -192,21 +200,21 @@ export default function ProgressScreen({
   const nickname =
     student?.nickname && student.nickname.trim() && student.nickname !== "তুমি"
       ? student.nickname
-      : "বন্ধু";
+      : t("friend");
 
   const encouragement =
     overall >= 100
-      ? "চমৎকার! তুমি সব পাঠ শেষ করেছো।"
+      ? t("encourage100")
       : overall >= 60
-        ? "দারুণ এগোচ্ছো! আর একটু চেষ্টা করো।"
+        ? t("encourage60")
         : overall > 0
-          ? "খুব ভালো শুরু! প্রতিদিন একটি পাঠ শেষ করো।"
-          : "চলো আজ প্রথম পাঠটি শুরু করি।";
+          ? t("encourageAny")
+          : t("encourageNone");
 
   const speakEncouragement = useCallback(() => {
     void Speech.stop();
     Speech.speak(`${nickname}, ${encouragement}`, {
-      language: "bn-BD",
+      language: speechLang,
       rate: 0.8,
       pitch: 1.05,
       onStart: () => setSpeaking(true),
@@ -214,7 +222,7 @@ export default function ProgressScreen({
       onStopped: () => setSpeaking(false),
       onError: () => setSpeaking(false),
     });
-  }, [encouragement, nickname]);
+  }, [encouragement, nickname, speechLang]);
 
   const handleSync = async () => {
     setSyncing(true);
@@ -222,13 +230,13 @@ export default function ProgressScreen({
       await syncCloudProgress();
       setReloadKey((k) => k + 1);
       Alert.alert(
-        "Cloud Sync সম্পন্ন",
-        "Supabase থেকে সর্বশেষ শেখার অগ্রগতি আপডেট করা হয়েছে।",
+        t("syncDone"),
+        t("syncDoneBody"),
       );
     } catch (err) {
       Alert.alert(
-        "Sync ব্যর্থ হয়েছে",
-        err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
+        t("syncFailed"),
+        err instanceof Error ? err.message : t("tryAgainLater"),
       );
     } finally {
       setSyncing(false);
@@ -251,7 +259,7 @@ export default function ProgressScreen({
     <WebAppShell
       navigation={navigation}
       active="Progress"
-      title="আমার উন্নতি"
+      title={t("progressTitle")}
       subtitle={`Class ${classId} · Progress & Badges`}
     >
       <View style={styles.layout}>
@@ -259,7 +267,7 @@ export default function ProgressScreen({
         <View style={styles.hero}>
           <View style={styles.heroCopy}>
             <Text style={styles.eyebrow}>LEARNING PROGRESS</Text>
-            <Text style={styles.heroTitle}>হ্যালো, {nickname}! তুমি দারুণ এগোচ্ছো!</Text>
+            <Text style={styles.heroTitle}>{t("progressHello", { name: nickname })}</Text>
             <Text style={styles.heroSub}>{encouragement}</Text>
 
             <View style={styles.heroActions}>
@@ -272,7 +280,7 @@ export default function ProgressScreen({
                 ]}
               >
                 <Text style={styles.voiceBtnText}>
-                  {speaking ? "🔊 মিমি বলছে..." : "▶ মিমির পরামর্শ শুনি"}
+                  {speaking ? t("mimiSpeaking") : t("hearAdvice")}
                 </Text>
               </Pressable>
 
@@ -286,14 +294,14 @@ export default function ProgressScreen({
                 ]}
               >
                 <Text style={styles.syncBtnText}>
-                  {syncing ? "Sync হচ্ছে..." : "☁️ Cloud Sync ↻"}
+                  {syncing ? t("syncing") : "☁️ Cloud Sync ↻"}
                 </Text>
               </Pressable>
             </View>
 
             {lastSyncAt ? (
               <Text style={styles.syncMeta}>
-                সর্বশেষ Sync: {new Date(lastSyncAt).toLocaleString("bn-BD")}
+                {t("lastSync", { time: new Date(lastSyncAt).toLocaleString(locale) })}
               </Text>
             ) : null}
           </View>
@@ -307,9 +315,9 @@ export default function ProgressScreen({
 
         {curriculumLoading ? (
           <View style={styles.noticeCard}>
-            <ActivityIndicator size="small" color="#6D4EC9" />
+            <ActivityIndicator size="small" color="#4F46E5" />
             <Text style={styles.noticeText}>
-              Supabase থেকে curriculum ও progress লোড হচ্ছে...
+              {t("curriculumLoading")}
             </Text>
           </View>
         ) : null}
@@ -321,7 +329,7 @@ export default function ProgressScreen({
               onPress={() => setReloadKey((k) => k + 1)}
               style={styles.retryBtn}
             >
-              <Text style={styles.retryBtnText}>আবার চেষ্টা</Text>
+              <Text style={styles.retryBtnText}>{t("retry")}</Text>
             </Pressable>
           </View>
         ) : null}
@@ -333,9 +341,12 @@ export default function ProgressScreen({
               <Text style={styles.ringValue}>{overall}%</Text>
             </View>
             <View style={styles.overallCopy}>
-              <Text style={styles.overallTitle}>মোট অগ্রগতি</Text>
+              <Text style={styles.overallTitle}>{t("overallProgress")}</Text>
               <Text style={styles.overallSub}>
-                {completedChapterCount}/{totalChapters} টি পাঠ শেষ হয়েছে
+                {t("chaptersFinished", {
+                  done: completedChapterCount,
+                  total: totalChapters,
+                })}
               </Text>
               <View style={styles.track}>
                 <View style={[styles.fill, { width: `${overall}%` }]} />
@@ -360,7 +371,7 @@ export default function ProgressScreen({
         {/* Subject Breakdown & Badges Two-Column */}
         <View style={[styles.columns, !isWide && styles.columnsStack]}>
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>বিষয়ভিত্তিক অগ্রগতি</Text>
+            <Text style={styles.cardTitle}>{t("subjectProgress")}</Text>
             <View style={styles.subjectList}>
               {subjectProgress.map((subject) => {
                 const total = subject.chapterIds.length;
@@ -392,17 +403,17 @@ export default function ProgressScreen({
 
                     <View style={styles.subjectCopy}>
                       <View style={styles.subjectTop}>
-                        <Text style={styles.subjectName}>{subject.title_bn}</Text>
+                        <Text style={styles.subjectName}>{localizedSubjectTitle(subject, language)}</Text>
                         <Text style={styles.subjectPct}>{percent}%</Text>
                       </View>
                       <Text style={styles.subjectMeta}>
-                        {done}/{total} টি পাঠ শেষ
+                        {t("chaptersFinished", { done, total })}
                       </Text>
                       <View style={styles.track}>
                         <View
                           style={[
                             styles.fill,
-                            { width: `${percent}%`, backgroundColor: "#6D4EC9" },
+                            { width: `${percent}%`, backgroundColor: "#4F46E5" },
                           ]}
                         />
                       </View>
@@ -417,7 +428,10 @@ export default function ProgressScreen({
             {/* Badges */}
             <View style={styles.card}>
               <Text style={styles.cardTitle}>
-                অর্জিত ব্যাজ ({badges.length}/{Object.keys(BADGE_CATALOG).length})
+                {t("earnedBadges", {
+                  have: badges.length,
+                  total: Object.keys(BADGE_CATALOG).length,
+                })}
               </Text>
               <View style={styles.badgeGrid}>
                 {Object.entries(BADGE_CATALOG).map(([id, info]) => {
@@ -446,11 +460,11 @@ export default function ProgressScreen({
             {/* Completed Chapters History */}
             <View style={styles.card}>
               <Text style={styles.cardTitle}>
-                সম্পন্ন পাঠসমূহ ({completedHistory.length})
+                {t("completedLessons", { count: completedHistory.length })}
               </Text>
               {completedHistory.length === 0 ? (
                 <Text style={styles.emptyText}>
-                  কোনো পাঠ এখনো শেষ হয়নি। প্রথম পাঠ শুরু করলে এখানে বিস্তারিত দেখাবে!
+                  {t("noCompletedYet")}
                 </Text>
               ) : (
                 <View style={styles.historyList}>
@@ -458,7 +472,7 @@ export default function ProgressScreen({
                     <View key={item.id} style={styles.historyRow}>
                       <View style={styles.historyCopy}>
                         <Text style={styles.historyTitle} numberOfLines={1}>
-                          {item.meta?.title ?? "সম্পন্ন পাঠ"}
+                          {item.meta?.title ?? t("completedLesson")}
                         </Text>
                         <Text style={styles.historySub}>
                           {item.meta?.subjectName ? `${item.meta.subjectName} · ` : ""}
@@ -689,7 +703,7 @@ const styles = StyleSheet.create({
   fill: {
     height: "100%",
     borderRadius: 5,
-    backgroundColor: "#54B948",
+    backgroundColor: "#4F46E5",
   },
   statGrid: {
     flex: 1,

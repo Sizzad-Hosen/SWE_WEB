@@ -18,6 +18,7 @@ import {
   type DonationMethod,
   type DonationRecord,
 } from "../services/donationService";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 const QUICK_AMOUNTS = ["100", "500", "1000"] as const;
 
@@ -37,10 +38,10 @@ function createChallenge() {
   return { first: second + answer, second, answer };
 }
 
-function formatDate(iso: string) {
+function formatDate(iso: string, locale: string) {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("bn-BD", {
+  return d.toLocaleDateString(locale, {
     year: "numeric",
     month: "short",
     day: "numeric",
@@ -51,7 +52,8 @@ export default function DonationScreen({
   navigation,
 }: ScreenProps<"Donation">) {
   const { width } = useWindowDimensions();
-  const isWide = width >= 760;
+  const { t, locale } = useLanguage();
+  const isWide = width >= 900;
 
   const { user, isAuthenticated } = useAuth();
 
@@ -94,11 +96,11 @@ export default function DonationScreen({
 
   const unlock = () => {
     if (!gateAnswer.trim()) {
-      Alert.alert("উত্তর প্রয়োজন", "Adult verification প্রশ্নটির উত্তর লিখুন।");
+      Alert.alert(t("answerNeeded"), t("answerNeededBody"));
       return;
     }
     if (Number(gateAnswer) !== challenge.answer) {
-      Alert.alert("সঠিক উত্তর হয়নি", "প্রশ্নটি আবার দেখে চেষ্টা করুন।");
+      Alert.alert(t("wrongAnswer"), t("wrongAnswerBody"));
       setGateAnswer("");
       return;
     }
@@ -108,8 +110,8 @@ export default function DonationScreen({
   const donate = async () => {
     if (!validAmount) {
       Alert.alert(
-        "সঠিক পরিমাণ দিন",
-        "Donation amount ৳10 থেকে ৳100,000-এর মধ্যে হতে হবে।",
+        t("badAmount"),
+        t("badAmountBody"),
       );
       return;
     }
@@ -120,19 +122,26 @@ export default function DonationScreen({
         const record = await donationService.createDonation(numericAmount, method);
         setHistory((prev) => [record, ...prev]);
         Alert.alert(
-          "সহযোগিতা সংরক্ষিত হয়েছে",
-          `৳${numericAmount.toLocaleString()} (${method})\n\nআপনার contribution টি Supabase database-এ সংরক্ষিত হয়েছে (Status: ${record.status})। শিশুদের শিক্ষার পাশে থাকার জন্য ধন্যবাদ!`,
+          t("supportSaved"),
+          t("supportSavedBody", {
+            amount: numericAmount.toLocaleString(),
+            method,
+            status: record.status,
+          }),
         );
       } else {
         Alert.alert(
           "Demo Support Preview",
-          `৳${numericAmount.toLocaleString()} via ${method}\n\nDatabase-এ স্থায়ীভাবে রেকর্ড রাখতে অনুগ্রহ করে Parent Account-এ login করুন।`,
+          t("demoPreviewBody", {
+            amount: numericAmount.toLocaleString(),
+            method,
+          }),
         );
       }
     } catch (err) {
       Alert.alert(
-        "সহযোগিতা সম্পন্ন হয়নি",
-        err instanceof Error ? err.message : "আবার চেষ্টা করুন।",
+        t("supportFailed"),
+        err instanceof Error ? err.message : t("tryAgainLater"),
       );
     } finally {
       setSubmitting(false);
@@ -143,7 +152,7 @@ export default function DonationScreen({
     <WebAppShell
       navigation={navigation}
       active="Donation"
-      title="সহযোগিতা করুন"
+      title={t("supportTitle")}
       subtitle="Voluntary Learning Support"
       onBack={() => navigation.goBack()}
     >
@@ -155,11 +164,11 @@ export default function DonationScreen({
             </View>
             <Text style={styles.gateTitle}>Parent Verification</Text>
             <Text style={styles.gateDesc}>
-              Payment ও donation option দেখার আগে বড়দের এই ছোট্ট প্রশ্নটির উত্তর দিন।
+              {t("parentVerifyDesc")}
             </Text>
 
             <View style={styles.challengeBox}>
-              <Text style={styles.challengeLabel}>সঠিক উত্তর কত হবে?</Text>
+              <Text style={styles.challengeLabel}>{t("whatAnswer")}</Text>
               <Text style={styles.challengeExpr}>
                 {challenge.first} − {challenge.second} = ?
               </Text>
@@ -171,7 +180,7 @@ export default function DonationScreen({
               onSubmitEditing={unlock}
               keyboardType="number-pad"
               maxLength={3}
-              placeholder="উত্তর লিখুন"
+              placeholder={t("enterAnswer")}
               style={styles.gateInput}
               accessibilityLabel="Adult verification answer"
             />
@@ -180,11 +189,11 @@ export default function DonationScreen({
               onPress={unlock}
               style={({ pressed }) => [styles.unlockBtn, pressed && styles.pressed]}
             >
-              <Text style={styles.unlockBtnText}>Donation Options দেখুন →</Text>
+              <Text style={styles.unlockBtnText}>{t("seeDonation")}</Text>
             </Pressable>
 
             <Text style={styles.gateNote}>
-              🔐 এই ধাপটি শিশুদের ভুলবশত payment screen খোলা থেকে সুরক্ষিত রাখে।
+              {t("gateNote")}
             </Text>
           </View>
         </View>
@@ -193,14 +202,13 @@ export default function DonationScreen({
           <View style={styles.hero}>
             <View style={styles.heroCopy}>
               <Text style={styles.eyebrow}>VOLUNTARY SUPPORT</Text>
-              <Text style={styles.heroTitle}>শিশুদের শেখায় পাশে থাকুন</Text>
+              <Text style={styles.heroTitle}>{t("supportHero")}</Text>
               <Text style={styles.heroText}>
-                আপনার স্বেচ্ছা সহযোগিতা নতুন interactive lesson, ad-free পরিবেশ এবং
-                cloud curriculum server পরিচালনায় ব্যয় হয়।
+                {t("supportHeroText")}
               </Text>
               <View style={styles.voluntaryTag}>
                 <Text style={styles.voluntaryTagText}>
-                  ❤️ 100% স্বেচ্ছামূলক · কোনো গেম বা স্টার সুবিধা দেয় না
+                  {t("voluntaryTag")}
                 </Text>
               </View>
             </View>
@@ -215,18 +223,17 @@ export default function DonationScreen({
             <View style={styles.authNotice}>
               <View style={styles.authNoticeCopy}>
                 <Text style={styles.authNoticeTitle}>
-                  Database-এ রেকর্ড রাখতে Parent Login করুন
+                  {t("parentLoginForDb")}
                 </Text>
                 <Text style={styles.authNoticeText}>
-                  বর্তমানে আপনি Guest হিসেবে আছেন। Parent account-এ login করলে প্রতিটি
-                  contribution Supabase database-এ সংরক্ষিত হবে এবং ইতিহাস দেখা যাবে।
+                  {t("guestSupport")}
                 </Text>
               </View>
               <Pressable
                 onPress={() => navigation.navigate("Login")}
                 style={styles.authLoginBtn}
               >
-                <Text style={styles.authLoginBtnText}>Parent Login →</Text>
+                <Text style={styles.authLoginBtnText}>{t("parentLogin")}</Text>
               </Pressable>
             </View>
           ) : (
@@ -240,9 +247,9 @@ export default function DonationScreen({
           <View style={[styles.columns, !isWide && styles.columnsStack]}>
             {/* Form Column */}
             <View style={styles.formCard}>
-              <Text style={styles.cardTitle}>পরিমাণ ও মাধ্যম নির্বাচন করুন</Text>
+              <Text style={styles.cardTitle}>{t("chooseAmount")}</Text>
 
-              <Text style={styles.fieldLabel}>দ্রুত পরিমাণ (BDT)</Text>
+              <Text style={styles.fieldLabel}>{t("quickAmount")}</Text>
               <View style={styles.amountRow}>
                 {QUICK_AMOUNTS.map((item) => {
                   const selected = amount === item;
@@ -268,7 +275,7 @@ export default function DonationScreen({
                 })}
               </View>
 
-              <Text style={styles.fieldLabel}>কাস্টম পরিমাণ</Text>
+              <Text style={styles.fieldLabel}>{t("customAmount")}</Text>
               <View style={styles.customInputWrap}>
                 <Text style={styles.currencySymbol}>৳</Text>
                 <TextInput
@@ -283,7 +290,7 @@ export default function DonationScreen({
               </View>
               {amount && !validAmount ? (
                 <Text style={styles.errorText}>
-                  ৳10 থেকে ৳100,000-এর মধ্যে পরিমাণ লিখুন।
+                  {t("amountRange")}
                 </Text>
               ) : null}
 
@@ -331,31 +338,31 @@ export default function DonationScreen({
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <Text style={styles.submitBtnText}>
-                    {isAuthenticated ? "সহযোগিতা রেকর্ড করুন" : "Demo Donate"} ৳
+                    {isAuthenticated ? t("recordSupport") : t("demoDonate")} ৳
                     {validAmount ? numericAmount.toLocaleString() : "0"} ({method})
                   </Text>
                 )}
               </Pressable>
 
               <Text style={styles.disclaimer}>
-                ℹ️ এটি educational prototype। Real payment gateway সংযুক্ত নয়।
+                {t("prototypeNote")}
               </Text>
             </View>
 
             {/* Impact & DB History Column */}
             <View style={styles.sideCol}>
               <View style={styles.card}>
-                <Text style={styles.cardTitle}>সহায়তার প্রভাব</Text>
+                <Text style={styles.cardTitle}>{t("supportImpact")}</Text>
                 <View style={styles.impactList}>
                   <ImpactItem
                     icon="🧩"
                     title="Interactive Bangla Lessons"
-                    desc="Class 1–3 এর জন্য নতুন গল্প ও ধাঁধা তৈরি।"
+                    desc={t("impactLessons")}
                   />
                   <ImpactItem
                     icon="🛡️"
                     title="100% Ad-Free & Safe"
-                    desc="শিশুদের জন্য নিরাপদ ও বিভ্রান্তিহীন পরিবেশ।"
+                    desc={t("impactSafe")}
                   />
                   <ImpactItem
                     icon="☁️"
@@ -394,7 +401,7 @@ export default function DonationScreen({
                             ৳{item.amountBdt.toLocaleString()} · {item.paymentMethod}
                           </Text>
                           <Text style={styles.historyDate}>
-                            {formatDate(item.createdAt)}
+                            {formatDate(item.createdAt, locale)}
                           </Text>
                         </View>
                         <View style={styles.statusPill}>

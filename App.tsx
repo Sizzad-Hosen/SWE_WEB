@@ -11,13 +11,19 @@ import {
 import { StatusBar } from "./src/web/status-bar";
 
 import RootNavigator from "./src/navigation/RootNavigator";
+import { useAppLayout } from "./src/theme/layout";
 import { AuthProvider } from "./src/contexts/AuthContext";
+import { LanguageProvider, useLanguage } from "./src/i18n/LanguageContext";
+import { LanguageToggle } from "./src/components/LanguageToggle";
 import { useGamificationStore } from "./src/features/gamification/store/gamificationStore";
 import { useStudentStore } from "./src/features/student/store/studentStore";
 import { useLessonSessionStore } from "./src/features/learning/store/lessonSessionStore";
 
 function AppContent() {
   const [ready, setReady] = useState(false);
+  const { isPhone, isCompact } = useAppLayout();
+  const { t } = useLanguage();
+  const logoSize = isCompact ? 168 : isPhone ? 196 : 240;
 
   const logoScale = useRef(new Animated.Value(0.9)).current;
   const logoOpacity = useRef(new Animated.Value(0)).current;
@@ -89,6 +95,9 @@ function AppContent() {
           style={[
             styles.logoCard,
             {
+              width: logoSize,
+              height: logoSize,
+              borderRadius: Math.round(logoSize * 0.2),
               opacity: logoOpacity,
               transform: [{ scale: logoScale }],
             },
@@ -96,23 +105,23 @@ function AppContent() {
         >
           <Image
             source="/splash-icon.png"
-            style={styles.logo}
+            style={[styles.logo, { width: logoSize - 30, height: logoSize - 30 }]}
             resizeMode="contain"
           />
         </Animated.View>
 
         <Text style={styles.title}>NCTB Kids</Text>
         <Text style={styles.subtitle}>
-          শিখি আনন্দে, এগিয়ে যাই
+          {t("tagline")}
         </Text>
 
         <View style={styles.loadingRow}>
           <ActivityIndicator
             size="small"
-            color="#54B948"
+            color="#4F46E5"
           />
           <Text style={styles.loadingText}>
-            শেখার জগৎ প্রস্তুত হচ্ছে...
+            {t("loadingWorld")}
           </Text>
         </View>
 
@@ -135,10 +144,15 @@ function AppContent() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppContent />
-      <AlertHost />
-    </AuthProvider>
+    <LanguageProvider>
+      <AuthProvider>
+        <AppContent />
+        <View className="nctb-lang-float">
+          <LanguageToggle />
+        </View>
+        <AlertHost />
+      </AuthProvider>
+    </LanguageProvider>
   );
 }
 
@@ -148,7 +162,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 28,
-    backgroundColor: "#FFFDF7",
+    backgroundColor: "transparent",
   },
   starRow: {
     flexDirection: "row",
@@ -189,14 +203,14 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontWeight: "900",
     letterSpacing: 0.3,
-    color: "#2F2268",
+    color: "#16182F",
   },
   subtitle: {
     marginTop: 7,
     fontSize: 17,
     lineHeight: 24,
     fontWeight: "800",
-    color: "#EC4F8B",
+    color: "#4F46E5",
     textAlign: "center",
   },
   loadingRow: {
@@ -207,12 +221,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     paddingVertical: 12,
     borderRadius: 22,
-    backgroundColor: "#F3FAEE",
+    backgroundColor: "#EEF0FF",
   },
   loadingText: {
     fontSize: 14,
     fontWeight: "800",
-    color: "#507046",
+    color: "#3730A3",
   },
   dotRow: {
     flexDirection: "row",
@@ -225,12 +239,12 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   blueDot: {
-    backgroundColor: "#2398DD",
+    backgroundColor: "#4F46E5",
   },
   yellowDot: {
-    backgroundColor: "#FFBE1B",
+    backgroundColor: "#F97316",
   },
   pinkDot: {
-    backgroundColor: "#F45191",
+    backgroundColor: "#2563EB",
   },
 });

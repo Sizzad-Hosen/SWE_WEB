@@ -23,11 +23,12 @@ import { useAuth } from "../../../contexts/AuthContext";
 export default function ResetPasswordScreen() {
   const { width, height } = useWindowDimensions();
 
-  const isSmallPhone = width < 360;
+  const isSmallPhone = width < 380;
   const isShortScreen = height < 720;
-  const isTablet = width >= 600;
+  const isTablet = width >= 768;
+  const isDesktop = width >= 1024;
 
-  const maxWidth = isTablet ? 520 : 470;
+  const maxWidth = isDesktop ? 620 : isTablet ? 540 : 470;
   const horizontalPadding = isSmallPhone
     ? 14
     : isTablet
@@ -719,7 +720,7 @@ function StepRow({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   keyboard: {
@@ -733,7 +734,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     paddingHorizontal: 28,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   loadingOrbOne: {
@@ -796,6 +797,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: "center",
+    paddingTop: 48,
   },
 
   shell: {

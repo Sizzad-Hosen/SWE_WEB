@@ -650,7 +650,7 @@ export function Modal({
 
 export function ActivityIndicator({
   size = 'small',
-  color = '#54B948',
+  color = '#4F46E5',
   style,
 }: any) {
   const pixels = size === 'large' ? 32 : typeof size === 'number' ? size : 20;

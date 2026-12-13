@@ -15,14 +15,17 @@ import { SafeAreaView } from "../../../web/safe-area";
 
 import type { ScreenProps } from "../../../navigation/routes";
 import { adminService } from "../services/adminService";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 export default function AdminLoginScreen({
   navigation,
 }: ScreenProps<"AdminLogin">) {
   const { width } = useWindowDimensions();
-  const isTablet = width >= 600;
-  const isSmallPhone = width < 360;
-  const maxWidth = isTablet ? 520 : 460;
+  const isTablet = width >= 768;
+  const isDesktop = width >= 1024;
+  const isSmallPhone = width < 380;
+  const maxWidth = isDesktop ? 620 : isTablet ? 540 : 460;
+  const { t } = useLanguage();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] =
@@ -140,8 +143,7 @@ export default function AdminLoginScreen({
               </Text>
 
               <Text style={styles.heroText}>
-                অনুমোদিত Admin অথবা Content Creator
-                account দিয়ে login করুন।
+                {t("adminHeroText")}
               </Text>
             </View>
 
@@ -221,8 +223,8 @@ export default function AdminLoginScreen({
 
                 <Text style={styles.loginText}>
                   {submitting
-                    ? "Login হচ্ছে…"
-                    : "Admin Panel খুলুন"}
+                    ? t("loggingIn")
+                    : t("openAdminPanel")}
                 </Text>
 
                 <Text style={styles.loginArrow}>→</Text>
@@ -263,7 +265,7 @@ export default function AdminLoginScreen({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F3F5F8",
+    backgroundColor: "transparent",
   },
   keyboard: {
     flex: 1,
@@ -272,6 +274,7 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     paddingVertical: 18,
+    paddingTop: 52,
   },
   shell: {
     width: "100%",

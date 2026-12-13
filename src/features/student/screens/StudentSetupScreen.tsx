@@ -23,6 +23,7 @@ import type { NativeStackScreenProps } from "../../../web/navigation";
 
 import type { GateStackParamList } from "../../../navigation/gateRoutes";
 import { useStudentStore } from "../store/studentStore";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 type Props = NativeStackScreenProps<
   GateStackParamList,
@@ -128,16 +129,14 @@ export default function StudentSetupScreen({
 }: Props) {
   const { width, height } = useWindowDimensions();
 
-  const isSmallPhone = width < 360;
-  const isTablet = width >= 600;
-  const compact = height < 760;
+  const isSmallPhone = width < 380;
+  const isTablet = width >= 768;
+  const compact = height < 760 || width < 768;
 
   const createStudent = useStudentStore(
     (state) => state.createStudent,
   );
-
-  const [language, setLanguage] =
-    useState<Language>("bn");
+  const { language } = useLanguage();
   const [selectedClass, setSelectedClass] =
     useState<ClassLevel | null>(null);
   const [creating, setCreating] =
@@ -268,7 +267,7 @@ export default function StudentSetupScreen({
     }
   };
 
-  const maxWidth = isTablet ? 760 : 560;
+  const maxWidth = isTablet ? 820 : 560;
   const guideSize = isTablet
     ? 260
     : compact
@@ -310,39 +309,7 @@ export default function StudentSetupScreen({
                 <View style={styles.stepDot} />
               </View>
 
-              <View
-                style={styles.languageSwitch}
-              >
-                {(["bn", "en"] as const).map(
-                  (item) => (
-                    <Pressable
-                      key={item}
-                      accessibilityRole="button"
-                      disabled={creating}
-                      onPress={() =>
-                        setLanguage(item)
-                      }
-                      style={[
-                        styles.languageButton,
-                        language === item &&
-                          styles.languageButtonActive,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.languageText,
-                          language === item &&
-                            styles.languageTextActive,
-                        ]}
-                      >
-                        {item === "bn"
-                          ? "বাংলা"
-                          : "English"}
-                      </Text>
-                    </Pressable>
-                  ),
-                )}
-              </View>
+              <View style={styles.languageSpacer} />
             </View>
 
             <View style={styles.heroCopy}>
@@ -666,11 +633,11 @@ export default function StudentSetupScreen({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F4F1F8",
+    backgroundColor: "transparent",
   },
   scrollContent: {
     flexGrow: 1,
-    paddingTop: 6,
+    paddingTop: 10,
     paddingBottom: 20,
   },
   shell: {
@@ -680,7 +647,7 @@ const styles = StyleSheet.create({
   hero: {
     position: "relative",
     overflow: "hidden",
-    minHeight: 395,
+    minHeight: 320,
     borderRadius: 34,
     backgroundColor: "#C8B7F4",
   },
@@ -735,6 +702,10 @@ const styles = StyleSheet.create({
   stepDotActive: {
     width: 30,
     backgroundColor: "#242026",
+  },
+  languageSpacer: {
+    width: 92,
+    height: 36,
   },
   languageSwitch: {
     flexDirection: "row",

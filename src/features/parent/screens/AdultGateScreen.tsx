@@ -18,6 +18,7 @@ import { SafeAreaView } from "../../../web/safe-area";
 
 import { useAuth } from "../../../contexts/AuthContext";
 import type { ScreenProps } from "../../../navigation/routes";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 type Destination = "parent" | "admin";
 
@@ -38,11 +39,12 @@ export default function AdultGateScreen({
   route,
 }: ScreenProps<"AdultGate">) {
   const { width, height } = useWindowDimensions();
-  const isSmallPhone = width < 360;
+  const isSmallPhone = width < 380;
   const isShortScreen = height < 700;
-  const isTablet = width >= 600;
+  const isTablet = width >= 768;
+  const isDesktop = width >= 1024;
 
-  const maxWidth = isTablet ? 560 : 480;
+  const maxWidth = isDesktop ? 640 : isTablet ? 560 : 480;
   const horizontalPadding = isSmallPhone
     ? 14
     : isTablet
@@ -50,6 +52,7 @@ export default function AdultGateScreen({
       : 20;
 
   const { isAuthenticated, loading } = useAuth();
+  const { t } = useLanguage();
 
   const challenge = useMemo(
     () => createChallenge(),
@@ -71,14 +74,14 @@ export default function AdultGateScreen({
     }
 
     if (!value.trim()) {
-      setError("উত্তরটি লিখুন।");
+      setError(t("enterTheAnswer"));
       inputRef.current?.focus();
       return;
     }
 
     if (Number(value) !== challenge.answer) {
       setError(
-        "উত্তরটি সঠিক হয়নি। আবার চেষ্টা করুন।",
+        t("wrongAdultAnswer"),
       );
       setValue("");
       inputRef.current?.focus();
@@ -169,18 +172,17 @@ export default function AdultGateScreen({
                     styles.heroTitleTablet,
                 ]}
               >
-                বড়দের জন্য
+                {t("adultHero")}
               </Text>
 
               <Text style={styles.heroText}>
-                Parent অথবা Admin area নির্বাচন করে
-                প্রশ্নটির উত্তর দিন।
+                {t("adultHeroText")}
               </Text>
             </View>
 
             <View style={styles.formCard}>
               <Text style={styles.modeLabel}>
-                কোথায় যেতে চান?
+                {t("whereToGo")}
               </Text>
 
               <View style={styles.modeSwitch}>
@@ -240,7 +242,7 @@ export default function AdultGateScreen({
 
               <View style={styles.questionBox}>
                 <Text style={styles.questionLabel}>
-                  কত হবে?
+                  {t("howMuch")}
                 </Text>
                 <Text
                   style={[
@@ -254,7 +256,7 @@ export default function AdultGateScreen({
               </View>
 
               <Text style={styles.inputLabel}>
-                আপনার উত্তর
+                {t("yourAnswer")}
               </Text>
 
               <TextInput
@@ -274,7 +276,7 @@ export default function AdultGateScreen({
                 keyboardType="number-pad"
                 returnKeyType="done"
                 maxLength={3}
-                placeholder="উত্তর লিখুন"
+                placeholder={t("answerPlaceholder")}
                 placeholderTextColor="#AAA1AE"
                 selectionColor="#7553BA"
                 style={[
@@ -314,10 +316,10 @@ export default function AdultGateScreen({
 
                 <Text style={styles.verifyText}>
                   {loading
-                    ? "অপেক্ষা করুন…"
+                    ? t("pleaseWait")
                     : destination === "admin"
-                      ? "Admin Login-এ যান"
-                      : "Parent Area খুলুন"}
+                      ? t("goAdminLogin")
+                      : t("openParentArea")}
                 </Text>
 
                 <Text style={styles.verifyArrow}>
@@ -330,9 +332,7 @@ export default function AdultGateScreen({
                   🔐
                 </Text>
                 <Text style={styles.noteText}>
-                  Admin mode-এর পরে অনুমোদিত
-                  admin/content_creator email ও
-                  password প্রয়োজন হবে।
+                  {t("adultNote")}
                 </Text>
               </View>
             </View>
@@ -345,7 +345,7 @@ export default function AdultGateScreen({
               ]}
             >
               <Text style={styles.cancelText}>
-                এখন নয়, ফিরে যাই
+                {t("notNow")}
               </Text>
             </Pressable>
           </View>
@@ -358,7 +358,7 @@ export default function AdultGateScreen({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
   keyboard: {
     flex: 1,
@@ -366,6 +366,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: "center",
+    paddingTop: 48,
   },
   shell: {
     width: "100%",

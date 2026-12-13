@@ -23,11 +23,12 @@ export default function ForgotPasswordScreen({
 }: ScreenProps<"ForgotPassword">) {
   const { width, height } = useWindowDimensions();
 
-  const isSmallPhone = width < 360;
+  const isSmallPhone = width < 380;
   const isShortScreen = height < 700;
-  const isTablet = width >= 600;
+  const isTablet = width >= 768;
+  const isDesktop = width >= 1024;
 
-  const maxWidth = isTablet ? 520 : 470;
+  const maxWidth = isDesktop ? 620 : isTablet ? 540 : 470;
   const horizontalPadding = isSmallPhone
     ? 14
     : isTablet
@@ -476,7 +477,7 @@ function StepRow({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
 
   keyboard: {
@@ -486,6 +487,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: "center",
+    paddingTop: 48,
   },
 
   shell: {

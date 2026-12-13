@@ -30,7 +30,7 @@ export default function AppNavigator() {
         headerShown: false,
         animation: "slide_from_right",
         contentStyle: {
-          backgroundColor: "#F6F3F8",
+          backgroundColor: "#F4F5FB",
         },
       }}
     >

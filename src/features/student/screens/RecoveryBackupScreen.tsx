@@ -12,9 +12,11 @@ import {
 import { SafeAreaView } from "../../../web/safe-area";
 
 import { useStudentStore } from "../store/studentStore";
+import { useLanguage } from "../../../i18n/LanguageContext";
 
 export default function RecoveryBackupScreen() {
   const { width } = useWindowDimensions();
+  const { t } = useLanguage();
   const isTablet = width >= 600;
 
   const student = useStudentStore(
@@ -63,10 +65,10 @@ export default function RecoveryBackupScreen() {
     } catch (error) {
       setSaving(false);
       Alert.alert(
-        "Save হয়নি",
+        t("saveFailed"),
         error instanceof Error
           ? error.message
-          : "আবার চেষ্টা করুন।",
+          : t("tryAgainLater"),
       );
     }
   };
@@ -103,13 +105,10 @@ export default function RecoveryBackupScreen() {
               ONE IMPORTANT STEP
             </Text>
             <Text style={styles.title}>
-              Recovery তথ্য{"\n"}নিরাপদে রাখো
+              {t("recoveryTitle")}
             </Text>
             <Text style={styles.subtitle}>
-              App delete, phone change বা data
-              হারিয়ে গেলে এই দুইটি তথ্য দিয়ে
-              account ও শেখার progress ফিরিয়ে
-              আনা যাবে।
+              {t("recoverySubtitle")}
             </Text>
           </View>
 
@@ -143,7 +142,7 @@ export default function RecoveryBackupScreen() {
                 ↗
               </Text>
               <Text style={styles.shareText}>
-                Parent-এর কাছে Share করে রাখি
+                {t("shareParent")}
               </Text>
             </Pressable>
           </View>
@@ -153,9 +152,7 @@ export default function RecoveryBackupScreen() {
               ⚠️
             </Text>
             <Text style={styles.warningText}>
-              Recovery Code কাউকে প্রকাশ করবে
-              না। Parent বা বিশ্বস্ত অভিভাবকের
-              কাছে নিরাপদে রাখবে।
+              {t("recoveryWarning")}
             </Text>
           </View>
 
@@ -187,8 +184,7 @@ export default function RecoveryBackupScreen() {
             </View>
 
             <Text style={styles.confirmText}>
-              আমি Student ID ও Recovery Code
-              নিরাপদে সংরক্ষণ করেছি।
+              {t("recoveryConfirm")}
             </Text>
           </Pressable>
 
@@ -213,8 +209,8 @@ export default function RecoveryBackupScreen() {
             </Text>
             <Text style={styles.primaryText}>
               {saving
-                ? "Save হচ্ছে…"
-                : "শেখা শুরু করি"}
+                ? t("savingShort")
+                : t("startLearning")}
             </Text>
             <Text style={styles.primaryArrow}>
               ›
@@ -269,12 +265,12 @@ function CredentialRow({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F6F3F8",
+    backgroundColor: "transparent",
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: "center",
-    paddingTop: 18,
+    paddingTop: 52,
     paddingBottom: 28,
   },
   shell: {

@@ -115,9 +115,9 @@ export default function AdminQuizEditorScreen({
   route,
 }: ScreenProps<"AdminQuizEditor">) {
   const { width } = useWindowDimensions();
-  const isSmallPhone = width < 360;
-  const isTablet = width >= 700;
-  const maxWidth = isTablet ? 980 : 720;
+  const isSmallPhone = width < 380;
+  const isTablet = width >= 900;
+  const maxWidth = isTablet ? 1180 : 720;
 
   const {
     chapterId,
@@ -1327,14 +1327,14 @@ function QuestionFormModal({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F5F2F8",
+    backgroundColor: "transparent",
   },
   page: {
     flex: 1,
-    backgroundColor: "#F5F2F8",
+    backgroundColor: "transparent",
   },
   scrollContent: {
-    paddingTop: 8,
+    paddingTop: 52,
     paddingBottom: 30,
   },
   shell: {

@@ -10,26 +10,31 @@ import {
 import type { ScreenProps } from "../../../navigation/routes";
 import { WebAppShell } from "../../../components/WebAppShell";
 import { useLeaderboard } from "../hooks/useLeaderboard";
+import { useLanguage } from "../../../i18n/LanguageContext";
 import type { LeaderboardProfile } from "../services/leaderboardService";
 
-function sourceBadge(item: LeaderboardProfile) {
+function sourceBadge(
+  item: LeaderboardProfile,
+  t: (key: string) => string,
+) {
   if (item.isCurrentStudent || item.source === "self") {
-    return { label: "তোমার প্রোফাইল (DB)", bg: "#EDE5FF", color: "#5D3EB3" };
+    return { label: t("rankSelf"), bg: "#EDE5FF", color: "#5D3EB3" };
   }
   if (item.source === "family") {
-    return { label: "পরিবার (DB)", bg: "#E3F6E0", color: "#2B7A27" };
+    return { label: t("rankFamily"), bg: "#E3F6E0", color: "#2B7A27" };
   }
   if (item.source === "global") {
     return { label: "Live DB", bg: "#E0F2FE", color: "#0369A1" };
   }
-  return { label: "ক্লাস বেঞ্চমার্ক", bg: "#F4F1F8", color: "#6D657A" };
+  return { label: t("rankBenchmark"), bg: "#F4F1F8", color: "#6D657A" };
 }
 
 export default function LeaderboardScreen({
   navigation,
 }: ScreenProps<"Leaderboard">) {
   const { width } = useWindowDimensions();
-  const isWide = width >= 720;
+  const { t } = useLanguage();
+  const isWide = width >= 900;
   const { users, mode, loading, error, reload } = useLeaderboard();
 
   const topThree = users.slice(0, 3);
@@ -39,24 +44,22 @@ export default function LeaderboardScreen({
     <WebAppShell
       navigation={navigation}
       active="Leaderboard"
-      title="সেরাদের তালিকা"
+      title={t("ranksScreenTitle")}
       subtitle="Class Ranking & Stars"
     >
       <View style={styles.hero}>
         <View style={styles.heroCopy}>
           <Text style={styles.eyebrow}>LEADERBOARD</Text>
-          <Text style={styles.heroTitle}>সেরা শিক্ষার্থীদের তালিকা</Text>
+          <Text style={styles.heroTitle}>{t("ranksHero")}</Text>
           <Text style={styles.heroSub}>
-            {mode === "global_table"
-              ? "Supabase leaderboard থেকে লাইভ র‍্যাংকিং দেখানো হচ্ছে।"
-              : "তোমার ও পরিবারের live Supabase progress এবং ক্লাস বেঞ্চমার্কের ভিত্তিতে র‍্যাংকিং।"}
+            {mode === "global_table" ? t("ranksGlobal") : t("ranksLocal")}
           </Text>
         </View>
 
         <View style={styles.heroRight}>
           {myIndex >= 0 ? (
             <View style={styles.myRankPill}>
-              <Text style={styles.myRankLabel}>তোমার অবস্থান</Text>
+              <Text style={styles.myRankLabel}>{t("yourPlace")}</Text>
               <Text style={styles.myRankValue}>#{myIndex + 1}</Text>
             </View>
           ) : null}
@@ -65,21 +68,21 @@ export default function LeaderboardScreen({
             onPress={() => void reload()}
             style={({ pressed }) => [styles.refreshBtn, pressed && styles.pressed]}
           >
-            <Text style={styles.refreshBtnText}>↻ রিফ্রেশ</Text>
+            <Text style={styles.refreshBtnText}>{t("refreshRanks")}</Text>
           </Pressable>
         </View>
       </View>
 
       {loading ? (
         <View style={styles.stateCard}>
-          <ActivityIndicator size="large" color="#6D4EC9" />
-          <Text style={styles.stateText}>র‍্যাংকিং লোড হচ্ছে...</Text>
+          <ActivityIndicator size="large" color="#4F46E5" />
+          <Text style={styles.stateText}>{t("ranksLoading")}</Text>
         </View>
       ) : error ? (
         <View style={styles.stateCard}>
           <Text style={styles.errorText}>{error}</Text>
           <Pressable onPress={() => void reload()} style={styles.retryBtn}>
-            <Text style={styles.retryBtnText}>আবার চেষ্টা করো</Text>
+            <Text style={styles.retryBtnText}>{t("retryPlease")}</Text>
           </Pressable>
         </View>
       ) : (
@@ -94,13 +97,13 @@ export default function LeaderboardScreen({
 
           <View style={styles.listCard}>
             <View style={styles.listHeader}>
-              <Text style={styles.listTitle}>সম্পূর্ণ তালিকা ({users.length})</Text>
-              <Text style={styles.listMeta}>⭐ তারার ভিত্তিতে সাজানো</Text>
+              <Text style={styles.listTitle}>{t("fullList", { count: users.length })}</Text>
+              <Text style={styles.listMeta}>{t("sortedByStars")}</Text>
             </View>
 
             <View style={styles.rows}>
               {users.map((item, index) => {
-                const badge = sourceBadge(item);
+                const badge = sourceBadge(item, t);
                 const isMe = Boolean(item.isCurrentStudent);
 
                 return (
@@ -130,7 +133,11 @@ export default function LeaderboardScreen({
                         </View>
                       </View>
                       <Text style={styles.meta}>
-                        Class {item.class_level} · {item.chapters_completed} টি পাঠ · {item.total_points} pts
+                        {t("chaptersMeta", {
+                          classLevel: item.class_level,
+                          count: item.chapters_completed,
+                          points: item.total_points,
+                        })}
                       </Text>
                     </View>
 
@@ -143,7 +150,7 @@ export default function LeaderboardScreen({
             </View>
 
             <Text style={styles.privacyNote}>
-              🛡️ শিক্ষার্থীদের নিরাপত্তার জন্য Leaderboard-এ শুধু ডাকনাম ও অ্যাভাটার দেখানো হয়।
+              {t("privacyRanks")}
             </Text>
           </View>
         </>

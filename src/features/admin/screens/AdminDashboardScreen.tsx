@@ -87,9 +87,9 @@ export default function AdminDashboardScreen({
   navigation,
 }: ScreenProps<"AdminDashboard">) {
   const { width } = useWindowDimensions();
-  const isSmallPhone = width < 360;
-  const isTablet = width >= 700;
-  const maxWidth = isTablet ? 1100 : 720;
+  const isSmallPhone = width < 380;
+  const isTablet = width >= 900;
+  const maxWidth = isTablet ? 1180 : 720;
 
   const [admin, setAdmin] =
     useState<AdminUser | null>(null);
@@ -1196,14 +1196,14 @@ function ChoiceChip({
 const styles = StyleSheet.create({
   safe: {
     flex: 1,
-    backgroundColor: "#F2F5F8",
+    backgroundColor: "transparent",
   },
   page: {
     flex: 1,
-    backgroundColor: "#F2F5F8",
+    backgroundColor: "transparent",
   },
   scrollContent: {
-    paddingTop: 8,
+    paddingTop: 52,
     paddingBottom: 30,
   },
   shell: {
@@ -1550,7 +1550,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 9,
     paddingVertical: 6,
     borderRadius: 14,
-    backgroundColor: "#F2F5F8",
+    backgroundColor: "transparent",
   },
   activityStatIcon: {
     fontSize: 13,
