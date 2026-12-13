@@ -9,6 +9,7 @@
 - [Features](#features)
 - [Tech Stack](#tech-stack)
 - [Project Structure](#project-structure)
+- [Design Documentation](#design-documentation)
 - [Getting Started](#getting-started)
 - [Environment Variables](#environment-variables)
 - [Available Scripts](#available-scripts)
@@ -103,13 +104,25 @@ SWE_WEB/
 
 ---
 
+## Design Documentation
+
+The repository includes implementation-based design documentation:
+
+- [`docs/SYSTEM_DESIGN.md`](docs/SYSTEM_DESIGN.md) covers system scope, actors, request and response contracts, workflows, security, reliability, deployment, and known gaps.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) covers runtime layers, component boundaries, session architecture, sequence diagrams, trust boundaries, and deployment topology.
+- [`docs/DATABASE_DESIGN.md`](docs/DATABASE_DESIGN.md) provides the application-observed database model, Mermaid ERD, entities, RPCs, indexes, RLS coverage, and schema gaps.
+
+Start with [`docs/README.md`](docs/README.md) for the document set and evidence labels.
+
+---
+
 ## Getting Started
 
 ### Prerequisites
 
 - **Node.js** `18+` (Node 20+ recommended)
 - **npm** `9+`
-- Access to a **Supabase** project configured with the schemas in [`supabase/migrations/`](supabase/migrations/)
+- Access to the existing **Supabase** project or an equivalent project with the base schema already installed; [`supabase/migrations/`](supabase/migrations/) contains patch migrations rather than a complete database bootstrap
 
 ### Installation & Local Development
 
@@ -176,7 +189,7 @@ Screens, hooks, and stores call [`src/api`](src/api/) instead of talking to tran
 | --- | --- |
 | Parent auth | `POST /api/v1/auth/parent/login`, `POST /api/v1/auth/parent/register`, `GET /api/v1/auth/parent/me` |
 | Student | `POST /api/v1/students`, `POST /api/v1/students/restore`, `PATCH /api/v1/students/me/profile` |
-| Curriculum | `GET /api/v1/curriculum/classes/:classId/subjects/:subjectId/chapters`, `GET /api/v1/curriculum/chapters/:chapterId` |
+| Curriculum | `GET /api/v1/classes/:classId/subjects/:subjectSlug/chapters`, `GET /api/v1/classes/:classId/subjects/:subjectSlug/lessons/:lessonId`, `GET /api/v1/lessons/:chapterId` |
 | Progress | `POST /api/v1/progress/chapters/complete`, `GET /api/v1/progress/me`, `POST /api/v1/progress/sync` |
 | Leaderboard | `GET /api/v1/leaderboard` |
 | Donations | `GET /api/v1/donations/me`, `POST /api/v1/donations` |
@@ -187,9 +200,9 @@ If `EXPO_PUBLIC_API_BASE_URL` is set, these routes are requested from that REST 
 
 ## Supabase & Backend Architecture
 
-The web app connects to the shared Supabase backend defined in [`supabase/migrations/`](supabase/migrations/) through the frontend API layer:
+The web app connects through the frontend API layer to an existing shared Supabase project. The files in [`supabase/migrations/`](supabase/migrations/) patch that database but do not define every base table, enum, policy, or function from scratch:
 
-- **Curriculum Tables**: `subjects`, `chapters`, `lesson_activities`, `quiz_questions`, and `quiz_options` (only `status = 'published'` content with at least one published activity is exposed to student views).
+- **Curriculum Tables**: `chapters`, `lesson_activities`, `quiz_questions`, and `quiz_options`; chapters carry a `subject_id` (only `status = 'published'` content with at least one published activity is exposed to student views).
 - **Student & Progress Tables**: `students` and `chapter_progress` track student code, display name, class level, points, chapter completion, scores, and recovery code (`restore_student_by_recovery_code`, `recover_linked_child`, `request_parent_link_with_name`).
 - **Parent & Donations**: Parent accounts manage linked children (`get_student_report`) and record donations in `public.donations`.
 - **Isolated Multi-Role Clients**: [`src/config/`](src/config/) configures separate browser `localStorage` session keys for Student, Parent, and Admin Supabase clients so signing into or out of one role never overwrites another role's session.
