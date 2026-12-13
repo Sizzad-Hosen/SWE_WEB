@@ -1,16 +1,28 @@
-import React from "react";
+import React, { lazy, Suspense } from "react";
 import { NavigationContainer } from "../web/navigation";
 import { createNativeStackNavigator } from "../web/navigation";
+import { ActivityIndicator, View } from "../web/dom";
 
 import { useAuth } from "../contexts/AuthContext";
-import ResetPasswordScreen from "../features/auth/screens/ResetPasswordScreen";
-import ParentLinkedRecoveryScreen from "../features/student/screens/ParentLinkedRecoveryScreen";
-import RecoveryBackupScreen from "../features/student/screens/RecoveryBackupScreen";
-import StudentRecoveryScreen from "../features/student/screens/StudentRecoveryScreen";
-import StudentSetupScreen from "../features/student/screens/StudentSetupScreen";
 import { useStudentStore } from "../features/student/store/studentStore";
 import AppNavigator from "./AppNavigator";
 import type { GateStackParamList } from "./gateRoutes";
+
+const ResetPasswordScreen = lazy(
+  () => import("../features/auth/screens/ResetPasswordScreen"),
+);
+const ParentLinkedRecoveryScreen = lazy(
+  () => import("../features/student/screens/ParentLinkedRecoveryScreen"),
+);
+const RecoveryBackupScreen = lazy(
+  () => import("../features/student/screens/RecoveryBackupScreen"),
+);
+const StudentRecoveryScreen = lazy(
+  () => import("../features/student/screens/StudentRecoveryScreen"),
+);
+const StudentSetupScreen = lazy(
+  () => import("../features/student/screens/StudentSetupScreen"),
+);
 
 export type { GateStackParamList } from "./gateRoutes";
 
@@ -26,71 +38,85 @@ export default function RootNavigator() {
   );
 
   return (
-    <NavigationContainer>
-      {recoveryUrl ? (
-        <Stack.Navigator
-          key="password-recovery"
-          screenOptions={{ headerShown: false }}
-        >
-          <Stack.Screen
-            name="PasswordRecovery"
-            component={ResetPasswordScreen}
-          />
-        </Stack.Navigator>
-      ) : !student ? (
-        <Stack.Navigator
-          key="student-entry"
-          initialRouteName="StudentSetup"
-          screenOptions={{
-            headerShown: false,
-            animation: "slide_from_right",
+    <Suspense
+      fallback={
+        <View
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
           }}
         >
-          <Stack.Screen
-            name="StudentSetup"
-            component={StudentSetupScreen}
-          />
-
-          <Stack.Screen
-            name="ParentLinkedRecovery"
-            component={ParentLinkedRecoveryScreen}
-            options={{
-              presentation: "modal",
-              animation: "slide_from_bottom",
+          <ActivityIndicator size="large" color="#4F46E5" />
+        </View>
+      }
+    >
+      <NavigationContainer>
+        {recoveryUrl ? (
+          <Stack.Navigator
+            key="password-recovery"
+            screenOptions={{ headerShown: false }}
+          >
+            <Stack.Screen
+              name="PasswordRecovery"
+              component={ResetPasswordScreen}
+            />
+          </Stack.Navigator>
+        ) : !student ? (
+          <Stack.Navigator
+            key="student-entry"
+            initialRouteName="StudentSetup"
+            screenOptions={{
+              headerShown: false,
+              animation: "slide_from_right",
             }}
-          />
+          >
+            <Stack.Screen
+              name="StudentSetup"
+              component={StudentSetupScreen}
+            />
 
-          <Stack.Screen
-            name="StudentRecovery"
-            component={StudentRecoveryScreen}
-            options={{
-              presentation: "modal",
-              animation: "slide_from_bottom",
-            }}
-          />
-        </Stack.Navigator>
-      ) : needsRecoveryBackup ? (
-        <Stack.Navigator
-          key="recovery-backup"
-          screenOptions={{ headerShown: false }}
-        >
-          <Stack.Screen
-            name="RecoveryBackup"
-            component={RecoveryBackupScreen}
-          />
-        </Stack.Navigator>
-      ) : (
-        <Stack.Navigator
-          key="main-app"
-          syncUrl={false}
-          screenOptions={{ headerShown: false }}
-        >
-          <Stack.Screen
-            name="MainApp"
-            component={AppNavigator}
-          />
-        </Stack.Navigator>
-      )}
-    </NavigationContainer>
+            <Stack.Screen
+              name="ParentLinkedRecovery"
+              component={ParentLinkedRecoveryScreen}
+              options={{
+                presentation: "modal",
+                animation: "slide_from_bottom",
+              }}
+            />
+
+            <Stack.Screen
+              name="StudentRecovery"
+              component={StudentRecoveryScreen}
+              options={{
+                presentation: "modal",
+                animation: "slide_from_bottom",
+              }}
+            />
+          </Stack.Navigator>
+        ) : needsRecoveryBackup ? (
+          <Stack.Navigator
+            key="recovery-backup"
+            screenOptions={{ headerShown: false }}
+          >
+            <Stack.Screen
+              name="RecoveryBackup"
+              component={RecoveryBackupScreen}
+            />
+          </Stack.Navigator>
+        ) : (
+          <Stack.Navigator
+            key="main-app"
+            syncUrl={false}
+            screenOptions={{ headerShown: false }}
+          >
+            <Stack.Screen
+              name="MainApp"
+              component={AppNavigator}
+            />
+          </Stack.Navigator>
+        )}
+      </NavigationContainer>
+    </Suspense>
   );
 }

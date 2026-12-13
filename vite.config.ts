@@ -10,5 +10,15 @@ export default defineConfig({
   publicDir: 'assets',
   server: { host: '0.0.0.0', port: 3000 },
   preview: { host: '0.0.0.0', port: 3000 },
-  build: { outDir: 'dist/web', emptyOutDir: true },
+  build: {
+    outDir: 'dist/web',
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules')) return 'vendor';
+        },
+      },
+    },
+  },
 });
